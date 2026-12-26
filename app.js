@@ -7,9 +7,18 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
 const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
 const shuffle=(a,r=Math.random)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const KEY='aqa7552';let S={done:{},miss:{},text:{},dive:{best:{},miss:{},daily:{}}};
-try{const v=JSON.parse(localStorage.getItem(KEY));if(v)S={...S,...v,dive:{...S.dive,...v.dive}}}catch{}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+// ---------- saved progress. S.done and S.miss count results, S.text holds written answers, S.ans the answers given to each question,
+// S.run and S.prun a practice set in progress, S.mk the Make jobs, S.paper a mock paper in progress, S.mocks finished papers, S.fc and S.ln the flashcards
+const KEY='aqa7552',BLANK=()=>({done:{},miss:{},text:{},ans:{},dive:{best:{},miss:{},daily:{}},fc:{},ln:{},mocks:[]});
+const fill=v=>{const b=BLANK();return v&&typeof v==='object'&&!Array.isArray(v)?{...b,...v,dive:{...b.dive,...v.dive}}:b};let S=BLANK(),kept=true;
+try{S=fill(JSON.parse(localStorage.getItem(KEY)))}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));if(!kept){kept=true;state()}}catch{kept=false;state()}};
+const state=()=>{const e=$('#kept');if(e)e.textContent=kept?'Progress saves in this browser.':'This browser isn’t letting the site save. Use Back up before you close it.'};
+// another tab saved something: use it, so neither tab overwrites the other
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)try{S=fill(JSON.parse(e.newValue))}catch{}});
+const tasksBy=()=>new Map(ALL.map(k=>[k.id,k]));
+// table cells can hold text that isn't from the notes: "+ all of it" or "from the notes [+] added". The markers come out here, and ADDED keeps where the added part starts
+const ADDED=new Map();L.forEach(l=>l.b.forEach(b=>b.h.forEach(h=>h.T?.slice(1).forEach(r=>r.forEach((c,i)=>{const a=c[0]==='+'?['',c.slice(1).trim()]:c.split(/\s*\[\+\]\s*/);if(a.length<2)return;if(a[0]&&/^[^a-z]/.test(a[1])&&!/[.?!:]$/.test(a[0]))a[0]+='.';r[i]=a.filter(Boolean).join(' ');if(!ADDED.has(r))ADDED.set(r,{});ADDED.get(r)[i]=a[0].length})))));
 const ALL=L.flatMap(l=>l.k.map((k,i)=>(k.id=l.id+':'+hash(k.q+(k.d?.[0]||'')),k.l=l,k.n=i,k)));
 const G1=['Materials','Processes','Finishes','Industry','Designing'],G2=['Design history','Technology and society','Design process','Making and quality','Environment','Standards'],GROUPS=[...G1,...G2],GP=n=>n===2?G2:G1;
 const count=l=>l.k.filter(k=>S.done[k.id]).length;
@@ -39,48 +48,61 @@ let kp;const katexReady=()=>kp??=new Promise(r=>{const c=document.createElement(
 const plain=t=>t.replace(/\\text\{(.*?)\}/g,'$1').replace(/\\d?frac\{(.*?)\}\{(.*?)\}/g,'($1) ÷ ($2)').replace(/\\times/g,'×').replace(/\\pi/g,'π').replace(/\\approx/g,'≈').replace(/\\Rightarrow/g,'→').replace(/\\[,;% ]?/g,'').replace(/\^2/g,'²').replace(/\^3/g,'³');
 const showMath=async(el,steps)=>{el.innerHTML=steps.map(s=>`<div>${esc(plain(s))}</div>`).join('');if(await katexReady())[...el.children].forEach((d,i)=>{try{katex.render(steps[i].replace(/(\d)%/g,'$1\\%'),d,{displayMode:false,throwOnError:true})}catch{}})};
 
+// ---------- meanings of unfamiliar words
+const WORDS=Object.entries(GLOSS).map(([k,d])=>{const v=k.split('|').sort((a,b)=>b.length-a.length);return {n:k.split('|')[0],d,re:new RegExp('(?<![\\w-])(?:'+v.map(s=>s.replace(/[.*+?^$()[\]\\/]/g,'\\$&')).join('|')+')s?(?![\\w-])',/^[A-Z]{2,5}s?(\||$)/.test(k)?'g':'gi'),len:v[0].length}}).sort((a,b)=>b.len-a.len);
+const wordsIn=(t,not=[])=>{let s=t.replace(/\*\*/g,''),o=[];for(const w of WORDS){const i=s.search(w.re);if(i>=0){s=s.replace(w.re,m=>'~'.repeat(m.length));if(!not.includes(w))o.push([i,w])}}return o.sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
+const wordList=a=>a.length?`<dl class="wd">${a.map(w=>`<div><dt>${esc(w.n)}</dt><dd>${esc(w.d)}</dd></div>`).join('')}</dl>`:'';
+// words in the question show straight away, unless the question asks what they are. The rest wait until it has been answered
+const asks=(k,w)=>/^(Describe how|What (is|are|does|do)|Which|Name|Match)/.test(k.q)&&k.m<4;
+const early=k=>wordsIn(k.q).filter(w=>!asks(k,w)),later=k=>wordsIn([k.q,...(k.d||[]).flat(),...(k.o||[]),k.y==='c'?'':k.e||''].join(' . '),early(k)).filter(w=>w.n!=='Extraction'||k.l.id!=='waste-lca').slice(0,8);
+// notes: only words the lesson uses without explaining, once each
+const PLAIN=new Set(['Mass production','Batch production','One-off','Prototype','CAD','CNC','Bespoke','Unit cost','Specification','Brittle','Pigment','ABS','PET','Third party','Destructive testing']);
+const lessonWords=l=>{const flat=l.b.map(b=>b.t+' . '+b.h.map(h=>h.T?h.T.flat().join(' . '):h).join(' . ')),all=flat.join(' . '),first=l.b.flatMap(b=>[b.t,...b.h.flatMap(h=>h.T?h.T.map(r=>r[0]):[])]).join(' . '),seen=[];const told=w=>{if(PLAIN.has(w.n)||w.n==='Extraction'&&['energy','sustainability','waste-lca'].includes(l.id))return true;const r=w.re.source;return new RegExp(r,'i').test(first)||new RegExp('\\*\\*[^*]*'+r+'[^*]*\\*\\*\\s*(:|\\(|means|is |are |was )','i').test(all)||new RegExp(r+'\\s*(\\(|means|is a |are )','i').test(all)};
+ return flat.map(t=>{const a=wordsIn(t,seen).filter(w=>!told(w));seen.push(...a);return a})};
 // ---------- tasks
 const norm=s=>s.toLowerCase().trim().replace(/[.,!'’]/g,'').replace(/[-–\s]+/g,' ').replace(/aluminum/g,'aluminium').replace(/molding/g,'moulding').replace(/molded/g,'moulded').replace(/fiber/g,'fibre').replace(/iz(ing|ation|ed|e)\b/g,'is$1').replace(/vapor\b/g,'vapour').replace(/\bcolor/g,'colour').replace(/gray/g,'grey').replace(/^(a|an|the) /,'');
 const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]};
 const near=(a,b)=>a===b?0:(b.length>=9?2:b.length>=5?1:0)>=lev(a,b)?lev(a,b):9;
-function task(k,host,next){
- host.innerHTML=`<div class="task">${k.y==='w'?figure(k):''}<p class="q">${qtext(k.q)}${k.y==='w'?` <span class="mk">[${k.m} marks]</span>`:''}</p>${k.y==='w'?chips(k):''}<div class="body"></div><div class="bar"></div><div class="msg" aria-live="polite"></div></div>`;
+function task(k,host,next,mem=()=>S.ans){
+ const A=mem()[k.id]||{},keep=o=>{const m=mem();m[k.id]={...m[k.id],...o};save()};
+ host.innerHTML=`<div class="task">${k.y==='w'?figure(k):''}<p class="q">${qtext(k.q)}${k.y==='w'?` <span class="mk">[${k.m} marks]</span>`:''}</p>${k.y==='w'?chips(k):''}<div class="wds">${k.y==='w'?wordList(early(k)):''}</div><div class="body"></div><div class="bar"></div><div class="msg" aria-live="polite"></div></div>`;
  const body=$('.body',host),bar=$('.bar',host),msg=$('.msg',host);
  const btn=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=f;bar.append(b);return b};
- const end=(ok,html,shown)=>{msg.innerHTML=`<p class="${ok?'good':'bad'}">${html}</p>${(ok||shown)&&k.e&&k.y!=='w'?`<p>${md(k.e)}</p>`:''}`;if(!shown)finish(k,ok);if(ok&&next&&!$('.nx',bar))btn('Next',next,'go nx')};
+ const end=(ok,html,shown,old)=>{msg.innerHTML=`<p class="${ok?'good':'bad'}">${html}</p>${(ok||shown)&&k.e&&k.y!=='w'?`<p>${md(k.e)}</p>`:''}`;if(!old){if(!shown)finish(k,ok);keep({r:ok?1:shown?2:0})}if((ok||shown)&&!$('.rt',bar)&&mem()===S.ans)btn('Try again',()=>{delete S.ans[k.id];save();task(k,host,next,mem)},'rt');if((ok||shown)&&k.y!=='w'&&!$('.wd',msg))msg.insertAdjacentHTML('beforeend',wordList(later(k)));if(ok&&next&&!$('.nx',bar))btn('Next',next,'go nx')};
  if(k.y==='p'){
   body.innerHTML='<div class="opts">'+shuffle(k.o).map(o=>`<button>${md(o)}</button>`).join('')+'</div>';
-  $$('button',body).forEach(b=>b.onclick=()=>{const ok=b.textContent===k.o[0];b.classList.add(ok?'right':'wrong');if(ok)$$('button',body).forEach(x=>x.disabled=true);else b.disabled=true;end(ok,ok?'Correct.':'Not that one. Try another.')});
+  const bs=$$('button',body),pick=(b,old)=>{const i=k.o.findIndex(o=>o.replace(/\*\*/g,'')===b.textContent),ok=i===0;b.classList.add(ok?'right':'wrong');if(ok)bs.forEach(x=>x.disabled=true);else b.disabled=true;if(!old)keep({v:[...(mem()[k.id]?.v||[]),k.o[i]]});end(ok,ok?'Correct.':'Not that one. Try another.',0,old)};
+  bs.forEach(b=>b.onclick=()=>pick(b));(A.v||[]).forEach(v=>{const b=bs.find(x=>x.textContent===v.replace(/\*\*/g,''));if(b)pick(b,1)});
  }
  if(k.y==='m'){
   const opts=[...new Set(k.d.map(d=>d[1]))],rows=shuffle(k.d),o=opts.length<k.d.length?opts.sort():shuffle(opts);
   body.innerHTML='<div class="mt">'+rows.map((r,i)=>`<label><span>${md(r[0])}</span><select id="m${i}"><option value="">Choose…</option>${o.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`).join('')+'</div>';
-  const sel=$$('select',body);sel.forEach(s=>s.onchange=()=>s.classList.remove('right','wrong'));
-  btn('Check',()=>{if(sel.some(s=>!s.value))return msg.innerHTML='<p>Choose an answer for every row first.</p>';let n=0;sel.forEach((s,i)=>{const ok=s.value===rows[i][1];n+=ok;s.classList.toggle('right',ok);s.classList.toggle('wrong',!ok)});end(n===rows.length,n===rows.length?'All correct.':`${n} of ${rows.length} right. Change the red ones.`)},'go');
-  btn('Show answers',()=>{sel.forEach((s,i)=>{s.value=rows[i][1];s.classList.remove('wrong');s.classList.add('right')});end(false,'Answers shown.',1)});
+  const sel=$$('select',body);const put=()=>keep({v:Object.fromEntries(rows.map((r,i)=>[r[0],sel[i].value]).filter(x=>x[1])),r:null});sel.forEach((s,i)=>{const v=A.v?.[rows[i][0]];if(v&&o.includes(v))s.value=v;s.onchange=()=>{s.classList.remove('right','wrong');put()}});
+  const mark=old=>{if(sel.some(s=>!s.value))return msg.innerHTML='<p>Choose an answer for every row first.</p>';let n=0;sel.forEach((s,i)=>{const ok=s.value===rows[i][1];n+=ok;s.classList.toggle('right',ok);s.classList.toggle('wrong',!ok)});end(n===rows.length,n===rows.length?'All correct.':`${n} of ${rows.length} right. Change the red ones.`,0,old)};btn('Check',()=>mark(),'go');
+  const show=old=>{sel.forEach((s,i)=>{s.value=rows[i][1];s.classList.remove('wrong');s.classList.add('right')});if(!old)put();end(false,'Answers shown.',1,old)};btn('Show answers',()=>show());if(A.r===2)show(1);else if(A.r!=null)mark(1);
  }
  if(k.y==='o'){
-  let a=shuffle(k.d);while(a.every((x,i)=>x===k.d[i]))a=shuffle(k.d);
+  let a=shuffle(k.d);while(a.every((x,i)=>x===k.d[i]))a=shuffle(k.d);if(A.v?.length===a.length&&A.v.every(x=>k.d.includes(x)))a=[...A.v];
   const draw=(f,d)=>{body.innerHTML='<ol class="ord">'+a.map((x,i)=>`<li><span>${md(x)}</span><button aria-label="Move up: ${esc(x)}" data-i="${i}" data-d="-1" ${i?'':'disabled'}>↑</button><button aria-label="Move down: ${esc(x)}" data-i="${i}" data-d="1" ${i<a.length-1?'':'disabled'}>↓</button></li>`).join('')+'</ol>';
-   $$('button',body).forEach(b=>b.onclick=()=>{const i=+b.dataset.i,j=i+ +b.dataset.d;[a[i],a[j]]=[a[j],a[i]];draw(j,b.dataset.d)});
+   $$('button',body).forEach(b=>b.onclick=()=>{const i=+b.dataset.i,j=i+ +b.dataset.d;[a[i],a[j]]=[a[j],a[i]];keep({v:a,r:null});draw(j,b.dataset.d)});
    if(f!=null)($(`button[data-i="${f}"][data-d="${d}"]:not(:disabled)`,body)||$(`button[data-i="${f}"]:not(:disabled)`,body))?.focus()};draw();
-  btn('Check order',()=>{let n=0;$$('li',body).forEach((li,i)=>{const ok=a[i]===k.d[i];n+=ok;li.className=ok?'right':'wrong'});end(n===a.length,n===a.length?'That’s the right order.':`${n} of ${a.length} in the right place. Move the red ones.`)},'go');
-  btn('Show order',()=>{a=[...k.d];draw();end(false,'Order shown.',1)});
+  const mark=old=>{let n=0;$$('li',body).forEach((li,i)=>{const ok=a[i]===k.d[i];n+=ok;li.className=ok?'right':'wrong'});end(n===a.length,n===a.length?'That’s the right order.':`${n} of ${a.length} in the right place. Move the red ones.`,0,old)};btn('Check order',()=>{keep({v:a});mark()},'go');
+  const show=old=>{a=[...k.d];draw();if(!old)keep({v:a});end(false,'Order shown.',1,old)};btn('Show order',()=>show());if(A.r===2)show(1);else if(A.r!=null)mark(1);
  }
  if(k.y==='t'||k.y==='c'){
   body.innerHTML=`<label class="one"><span hidden>Your answer</span><input id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" ${k.y==='c'?'inputmode="decimal"':''} aria-label="Your answer${k.u?' in '+esc(k.u):''}" placeholder="${k.y==='c'?'Your answer in '+esc(k.u):'Type your answer'}"></label>`;
   const inp=$('input',body),work=()=>{const w=document.createElement('div');w.className='work';msg.append(w);showMath(w,k.d)};
-  const go=()=>{const v=inp.value.trim();if(!v)return;if(k.y==='t'){const ok=k.a.some(x=>near(norm(v),norm(x))<9);end(ok,ok?`Correct: ${esc(k.a[0].length<5&&!['ash','isos'].includes(k.a[0])&&k.a[0]!=='cam'&&!/^\d/.test(k.a[0])?k.a[0].toUpperCase():k.a[0])}.`:'Not quite. Try again, or show the answer.')}
-   else{const n=parseFloat(v.replace(/[£,\s]/g,''));const ok=Math.abs(n-k.a)<=k.tol+1e-9;end(ok,ok?'Correct. Here is the full working.':'Not right yet. Check your units and rounding.');if(ok)work()}};
-  inp.onkeydown=e=>{if(e.key==='Enter')go()};btn('Check',go,'go');
-  btn(k.y==='c'?'Show working':'Show answer',()=>{end(false,k.y==='c'?'Full working:':`The answer is ${esc(k.a[0])}.`,1);if(k.y==='c')work()});
+  inp.value=A.v||'';inp.oninput=()=>keep({v:inp.value,r:null});const go=old=>{const v=inp.value.trim();if(!v)return;if(k.y==='t'){const ok=k.a.some(x=>near(norm(v),norm(x))<9);end(ok,ok?`Correct: ${esc(k.a[0].length<5&&!['ash','isos'].includes(k.a[0])&&k.a[0]!=='cam'&&!/^\d/.test(k.a[0])?k.a[0].toUpperCase():k.a[0])}.`:'Not quite. Try again, or show the answer.',0,old)}
+   else{const n=parseFloat(v.replace(/[£,\s]/g,''));const ok=Math.abs(n-k.a)<=k.tol+1e-9;end(ok,ok?'Correct. Here is the full working.':'Not right yet. Check your units and rounding.',0,old);if(ok)work()}};
+  inp.onkeydown=e=>{if(e.key==='Enter')go()};btn('Check',()=>go(),'go');
+  const show=old=>{end(false,k.y==='c'?'Full working:':`The answer is ${esc(k.a[0])}.`,1,old);if(k.y==='c')work()};btn(k.y==='c'?'Show working':'Show answer',()=>show());if(A.r===2)show(1);else if(A.r!=null)go(1);
  }
  if(k.y==='w'){
   body.innerHTML='<textarea aria-label="Your answer" placeholder="Your answer"></textarea>';const t=$('textarea',body);t.value=S.text[k.id]||'';t.oninput=()=>{S.text[k.id]=t.value;save()};
-  btn('Mark my answer',()=>{if(t.value.trim().length<15)return msg.innerHTML='<p>Write an answer first.</p>';
-   msg.innerHTML=`<p><strong>Tick each point your answer made.</strong> One mark each, up to ${k.m}.</p><ul class="pts">${k.d.map((p,i)=>`<li><label><input type="checkbox" id="p${i}"><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><div class="model"><h4>Model answer</h4><p>${md(k.e)}</p></div>`;
+  const mark=()=>{if(t.value.trim().length<15)return msg.innerHTML='<p>Write an answer first.</p>';$('.wds',host).innerHTML=wordList([...early(k),...later(k)]);
+   msg.innerHTML=`<p><strong>Tick each point your answer made.</strong> One mark each, up to ${k.m}.</p><ul class="pts">${k.d.map((p,i)=>`<li><label><input type="checkbox" id="p${i}"${(mem()[k.id]?.t||[]).includes(i)?' checked':''}><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><div class="model"><h4>Model answer</h4><p>${md(k.e)}</p></div>`;
    const up=()=>{const n=Math.min(k.m,$$('.pts input',msg).filter(x=>x.checked).length);$('.score',msg).innerHTML=`<strong>${n} out of ${k.m}</strong>${band(n,k.m)}`;if(n>=k.m/2){if(!S.done[k.id])finish(k,true);if(next&&!$('.nx',bar))btn('Next',next,'go nx')}};
-   $$('.pts input',msg).forEach(x=>x.onchange=up);up()},'go');
+   $$('.pts input',msg).forEach(x=>x.onchange=()=>{keep({t:$$('.pts input',msg).flatMap((x,i)=>x.checked?[i]:[])});up()});keep({m:1});up()};btn('Mark my answer',mark,'go');if(A.m)mark();
  }
  if(next)btn('Skip',next);
 }
@@ -116,9 +138,15 @@ const LEAD=l=>l.p[0];
 const tile=(l,s='')=>{const n=count(l),two=s&&l.p.length>1;return `<a class="tile pic ${s}" style="--g:${COL[l.g]}" href="#${l.id}" data-l="${l.id}"><span class="ph">${l.p.slice(0,two?3:1).map((f,i)=>`<img src="${IMGSRC(f)}" alt="" ${i?'class="off"':''} loading="lazy">`).join('')}</span><span class="cap"><b>${esc(l.t)}</b></span><span class="n">${n===l.k.length?'Done':n+'/'+l.k.length}</span></a>`};
 // live tiles turn over to their next photo, one at a time
 let liveT=0;const live=()=>{clearInterval(liveT);if(calm)return;liveT=setInterval(()=>{if(document.hidden)return;const c=$$('.tile .ph').filter(p=>p.children.length>1&&!p.matches('.tile:hover .ph')&&(r=>r.top<innerHeight&&r.bottom>0)(p.getBoundingClientRect()));if(!c.length)return clearInterval(c.length?0:0);const p=c[Math.floor(Math.random()*c.length)],a=$('img:not(.off)',p),b=a.nextElementSibling||p.firstElementChild;if(!b.complete)return;b.getAnimations().forEach(x=>x.cancel());b.classList.remove('off');const o={duration:520,easing:'cubic-bezier(.3,0,.1,1)'},h=p.clientHeight/2;a.animate([{transform:`translateZ(${-h}px) rotateX(0) translateZ(${h}px)`},{transform:`translateZ(${-h}px) rotateX(90deg) translateZ(${h}px)`}],o);b.animate([{transform:`translateZ(${-h}px) rotateX(-90deg) translateZ(${h}px)`},{transform:`translateZ(${-h}px) rotateX(0) translateZ(${h}px)`}],o).onfinish=()=>a.classList.add('off')},2600)};
-// ---------- flashcards from the tables, spaced with five boxes
+// ---------- flashcards: every card asks a full question. Tables use the wording in CQ, single facts are in XC
 const NOCARD=new Set(['Benefits','Business','For robots','Natural timber','Why make products overseas','Order','Part','Task','Problem']);
-const CARDS=L.flatMap(l=>l.b.flatMap(b=>b.w?[]:b.h.filter(h=>h.T&&!NOCARD.has(h.T[0][0])).flatMap(h=>h.T.slice(1).filter(r=>r[0]&&r.slice(1).some(Boolean)).map(r=>({id:hash(l.id+b.t+r[0]),l,t:b.t,f:r[0],b:r.slice(1).map((c,i)=>[h.T[0][i+1],c]).filter(x=>x[1])})))));
+const lower=s=>/^(\S*[A-Z0-9]\S*[A-Z0-9]|Nitinol|Kevlar|Polymorph|Potatopak|Biopol|Styrofoam|Plastazote|Douglas|Fairtrade|Rainforest|Carbon Trust|Red Tractor|Green Dot|Energy Star|Danish|Mobius|Philippe|James|Margaret|Dieter|Charles|Marianne|\d)/.test(s)?s:s[0].toLowerCase()+s.slice(1);
+const CARDS=L.flatMap(l=>{let n=0;
+ const T=l.b.flatMap(b=>b.w?[]:b.h.filter(h=>h.T&&!NOCARD.has(h.T[0][0])).flatMap(h=>{const key=l.id+'#'+n++,[ask,back,lab,rows={}]=CQ[key]||['What do you know about **{t}**?',0];
+  return h.T.slice(1).filter(r=>r[0]&&r.slice(1).some(Boolean)).map(r=>{const o=rows[r[0]],own=Array.isArray(o)?o:0,x={...(own?own[2]:o)},name=x.n||r[0],ans=own&&own[1]?[own[1]].flat():r.slice(1);
+   return {id:hash(l.id+b.t+r[0]),l,key,q:own&&own[0]||ask.replace('{t}',x.t||lower(name)),b:ans.map((c,i)=>[ans.length>1?(lab||h.T[0].slice(1))[i]:'',c]).filter(c=>c[1]),name,f:r[0],alt:x.a||'',back:back?back.replace(/!$/,''):'',type:!!back&&!back.endsWith('!')}})}));
+ return [...T,...(XC[l.id]||[]).map(([q,a,t])=>({id:hash(l.id+q),l,key:l.id,q,b:[['',a]],name:t||'',f:t||'',alt:'',back:t?'Which term is this?':'',type:!!t}))]});
+const answer=c=>c.b.map(([h,t])=>`<p>${h?`<small>${esc(h)}</small>`:''}${md(t)}</p>`).join('');
 const GAP=[0,1,3,7,14],DAY=864e5;S.fc??={};S.mocks??=[];const due=c=>{const x=S.fc[c.id];return !x||x[1]<=Date.now()};
 // ---------- process models: small moving cross-sections, 640 by 400
 const MODELS=(()=>{
@@ -295,11 +323,12 @@ function model(m){S.md??={};const run=MR&&MR.q[MR.i]===m;if(!run)MR=null;
 // ---------- pages
 // topic picker shared by flashcards, exam questions and practice
 const topicSel=(id,v,all='All topics')=>`<select id="${id}" aria-label="Topic"><option>${all}</option>${[1,2].map(n=>`<optgroup label="Paper ${n}"><option value="P${n}"${v==='P'+n?' selected':''}>All of Paper ${n}</option>${GP(n).map(g=>`<option${g===v?' selected':''}>${g}</option>`).join('')}</optgroup>`).join('')}</select>`,inTopic=(l,v)=>!v||v.startsWith('All')||(/^P\d$/.test(v)?l.n===+v[1]:l.g===v);
-const table=T=>`<div class="scroll"><table class="stack"><thead><tr>${T[0].map(c=>`<th>${md(c)}</th>`).join('')}</tr></thead><tbody>${T.slice(1).map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(T[0][i])}">${md(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-const FIT=new Set(['deepdraw','tensile','snapfit','sla','dovetail','brass','rivet','thermo','turning','patent','dyson','kettle','tracker','clock','trademark','juicy','dc01','roadsign','et66','mackin','chrysler','frankfurt','dancing','cc41','racket','micro','gonogo','mobius','weee','ce','energy','gantt','graphene','square','dti','kite','cup','brandt','splint','phoneold','ikea']);
+const cell=(r,c,i)=>{const n=ADDED.get(r)?.[i];return n==null?md(c):n?`${md(c.slice(0,n))} <span class="src add">Added</span> ${md(c.slice(n).trim())}`:`${md(c)} <span class="src add">Added</span>`};
+const table=T=>`<div class="scroll"><table class="stack"><thead><tr>${T[0].map(c=>`<th>${md(c)}</th>`).join('')}</tr></thead><tbody>${T.slice(1).map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(T[0][i])}">${cell(r,c,i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const FIT=new Set(['deepdraw','tensile','snapfit','sla','dovetail','brass','rivet','thermo','turning','patent','dyson','kettle','tracker','clock','trademark','juicy','dc01','roadsign','et66','mackin','chrysler','frankfurt','dancing','cc41','racket','micro','gonogo','mobius','weee','ce','energy','gantt','graphene','square','dti','kite','cup','brandt','phoneold','ikea']);
 const fixHtml=x=>`<div class="fix"><p class="no"><b>Wrong</b> ${md(x[0])}</p><p><b>Right</b> ${md(x[1])}</p></div>`;
-const block=(b,j)=>{let h='',li=[];const fl=()=>{if(li.length)h+='<ul>'+li.map(x=>x[0]==='+'?`<li>${md(x.slice(1))} <span class="src add">Added</span></li>`:`<li>${md(x)}</li>`).join('')+'</ul>';li=[]};b.h.forEach(x=>{if(x.T){fl();h+=table(x.T)}else li.push(x)});fl();
- return `<section class="blk" id="b${j}"><span class="src${b.w?' web':b.a?' add':''}">${b.w?'Web':b.a?'Added':'Your notes'}</span><h3>${md(b.t)}</h3>${h}${(b.x||[]).map(fixHtml).join('')}${b.i?`<div class="pics">${b.i.map(([f,c])=>`<figure${FIT.has(f)?' class="fit"':''}><button class="zoom" aria-label="Enlarge: ${esc(c)}"><img src="${IMGSRC(f)}" alt="${esc(c)}" loading="lazy"></button><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>`:''}${b.w?`<p class="from">Source: ${b.w.map(w=>`<a href="${esc(w[1])}" target="_blank" rel="noopener">${esc(w[0])}</a>`).join(', ')}</p>`:''}</section>`};
+const block=(b,j,_,ws=[])=>{let h='',li=[];const fl=()=>{if(li.length)h+='<ul>'+li.map(x=>x[0]==='+'?`<li>${md(x.slice(1))} <span class="src add">Added</span></li>`:`<li>${md(x)}</li>`).join('')+'</ul>';li=[]};b.h.forEach(x=>{if(x.T){fl();h+=table(x.T)}else li.push(x)});fl();
+ return `<section class="blk" id="b${j}"><span class="src${b.w?' web':b.a?' add':''}">${b.w?'Web':b.a?'Added':'Your notes'}</span><h3>${md(b.t)}</h3>${h}${wordList(ws)}${(b.x||[]).map(fixHtml).join('')}${b.i?`<div class="pics">${b.i.map(([f,c])=>`<figure${FIT.has(f)?' class="fit"':''}><button class="zoom" aria-label="Enlarge: ${esc(c)}"><img src="${IMGSRC(f)}" alt="${esc(c)}" loading="lazy"></button><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>`:''}${b.w?`<p class="from">Source: ${b.w.map(w=>`<a href="${esc(w[1])}" target="_blank" rel="noopener">${esc(w[0])}</a>`).join(', ')}</p>`:''}</section>`};
 const START=['metal-forming','metal-structure','testing','sheet','modern','metal-finishes','polymer-finishes','biopolymers'],START2=['cpa','ecolabels','directives','quality-systems','prototypes','rams-eames','circular','accuracy'];
 const COL={Materials:'#0078d7',Processes:'#008272',Finishes:'#b4009e',Industry:'#d83b01',Designing:'#5c2d91','Design history':'#b4009e','Technology and society':'#0078d7','Design process':'#008272','Making and quality':'#d83b01',Environment:'#107c10',Standards:'#5c2d91'};
 let from=null;
@@ -311,22 +340,23 @@ function home(){
  main.innerHTML=`<div class="tiles top"><a class="tile big sea-t" style="--g:#0b3a5e" href="#dive" aria-label="Dive game"><canvas id="mini"></canvas><span class="cap"><b class="px">Dive</b><small>${best?`Best: ${num(best)} m`:''}</small></span></a>
  ${u(cont.id,'big',COL[cont.g],esc(cont.t),LP.some(l=>l.id===S.last||count(l))?'Carry on':'Start here',LEAD(cont))}
  ${u('cards','wide','#5c2d91','Flashcards',nd?`${nd} due`:'',0,CARDS.length)}${u('mock','wide','#d83b01','Mock paper',S.mocks.length?`Last: ${S.mocks.at(-1).s} of ${S.mocks.at(-1).m}`:'','drafting')}
- ${u('pictures','','#008272','Name the picture','','milling')}${u('exam','','#0078d7','Exam questions','','blueprint',ALL.filter(k=>k.y==='w').length)}${u('words','','#b4009e','Command words','',0,Object.keys(CMD).length)}${u('practice','','#107c10','Mixed practice','','caliper')}
+ <a class="tile big mapq" style="--g:#15181c" href="#map"><canvas id="mapmini" aria-hidden="true"></canvas><span class="cap"><b>Map</b><small>How the lessons link</small></span></a>${u('learn','wide','#008272','Learn',Object.keys(S.ln||{}).length?`${Object.values(S.ln).filter(x=>x===2).length} learnt`:'')}
+ ${u('pictures','wide','#008272','Name the picture','','milling')}${u('exam','','#0078d7','Exam questions','','blueprint',ALL.filter(k=>k.y==='w').length)}${u('words','','#b4009e','Command words','',0,Object.keys(CMD).length)}${u('practice','wide','#107c10','Mixed practice','','caliper')}
  <a class="tile wide md" style="--g:#262b30" href="#models"><span class="ph">${still(MODELS.find(m=>m.id==='injection'))}</span><span class="cap"><b>Process models</b><small>${MODELS.length} to label</small></span></a><div class="tile wide" style="--g:#1f1f1f"><span class="cap"><span class="fig">${Math.round(done/ALL.length*100)}%</span><b>${done} of ${ALL.length} tasks</b></span><i class="pb" style="width:${done/ALL.length*100}%"></i></div>${u('fixes','wide','#a80000','Corrections','',0,nf)}${u('credits','wide','#2b2b2b','Sources','','workshop')}</div>
  <nav class="piv papers" aria-label="Paper">${[1,2].map(n=>`<a href="#home" data-p="${n}"${n===pp?' aria-current="page"':''}>Paper ${n}</a>`).join('')}</nav><div class="groups">${weak.length>=2?grp('Needs work',weak):''}${grp('Recap',(pp===2?START2:START).map(i=>L.find(l=>l.id===i)))}${GP(pp).map(g=>{const s=L.filter(l=>l.g===g);return grp(g,s,`${s.filter(l=>count(l)===l.k.length).length} of ${s.length} done`)}).join('')}</div>`;
  if(from){const t=$(`.groups .tile[data-l="${from}"] img`);if(t)t.style.viewTransitionName='hero'}
  $$('.papers a').forEach(a=>a.onclick=e=>{e.preventDefault();const y=scrollY;S.pp=+a.dataset.p;save();from=null;home();scrollTo(0,y)});
- const mc=$('#mini');Ocean.mini(mc);live();
+ const mc=$('#mini');Ocean.mini(mc);live();const [mn,me]=pull(()=>true,false);graph($('#mapmini'),mn,me,{bare:1,still:1,pad:16});
 }
 function lesson(l){
  S.last=l.id;S.pp=l.n;save();const i=L.indexOf(l),nx=L[i+1],n=count(l);
  main.innerHTML=`<div class="hero" style="--g:${COL[l.g]}"><img src="${IMGSRC(LEAD(l))}" alt=""><div><small>Paper ${l.n} · AQA ${esc(l.s)}</small><h2>${esc(l.t)}</h2><a class="btn go" href="#${l.id}" id="skip">Tasks <span>${n}/${l.k.length}</span></a></div></div>
  <label id="jump"><span class="sub">Lesson</span><select id="jumpsel">${GROUPS.map(g=>`<optgroup label="Paper ${G2.includes(g)?2:1}: ${g}">${L.filter(x=>x.g===g).map(x=>`<option value="${x.id}"${x===l?' selected':''}>${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select></label>
  <div class="les" style="--g:${COL[l.g]}"><nav class="side" aria-label="Lessons">${GP(l.n).map(g=>`<h4>${g}</h4>${L.filter(x=>x.g===g).map(x=>`<a href="#${x.id}"${x===l?' aria-current="page"':''}>${esc(x.t)}</a>`).join('')}`).join('')}</nav>
- <article>${l.b.map(block).join('')}
- ${MODELS.some(m=>m.l===l.id)?`<section class="blk"><h3>See it move</h3><div class="mgrid">${MODELS.filter(m=>m.l===l.id).map(mtile).join('')}</div></section>`:''}<section class="tasks" id="tasks" tabindex="-1"><h3>Tasks</h3><div class="dots"></div><div id="t"></div></section>${nx?`<a class="tile pic nextl" style="--g:${COL[nx.g]}" href="#${nx.id}"><span class="ph"><img src="${IMGSRC(LEAD(nx))}" alt="" loading="lazy"></span><span class="cap"><small>Next</small><b>${esc(nx.t)}</b></span></a>`:''}</article></div>`;
+ <article>${(w=>l.b.map((b,j)=>block(b,j,0,w[j])).join(''))(lessonWords(l))}
+ ${MODELS.some(m=>m.l===l.id)?`<section class="blk"><h3>See it move</h3><div class="mgrid">${MODELS.filter(m=>m.l===l.id).map(mtile).join('')}</div></section>`:''}<section class="tasks" id="tasks" tabindex="-1"><h3>Tasks</h3><div class="dots"></div><div id="t"></div></section><section class="blk"><h3>${CARDS.filter(c=>c.l===l).length} flashcards</h3><div class="bar fcl"><a class="btn go" href="#learn">Learn</a><a class="btn" href="#cards">Cards</a></div></section>${linked(l)}${nx?`<a class="tile pic nextl" style="--g:${COL[nx.g]}" href="#${nx.id}"><span class="ph"><img src="${IMGSRC(LEAD(nx))}" alt="" loading="lazy"></span><span class="cap"><small>Next</small><b>${esc(nx.t)}</b></span></a>`:''}</article></div>`;
  $('#jumpsel').onchange=e=>location.hash=e.target.value;$('#skip').onclick=e=>{e.preventDefault();$('#tasks').scrollIntoView({block:'start',behavior:calm?'auto':'smooth'});$('#tasks').focus({preventScroll:true})};
- $$('.zoom').forEach(b=>b.onclick=()=>zoom($('img',b)));
+ $$('.zoom').forEach(b=>b.onclick=()=>zoom($('img',b)));$$('.fcl a').forEach(a=>a.onclick=()=>{S.fcg='L:'+l.id;save()});drawLinked(l);
  const sd=$('.side'),cu=$('.side [aria-current]');if(cu)sd.scrollTop=cu.offsetTop-sd.clientHeight/2;
  let c=Math.max(0,l.k.findIndex(k=>!S.done[k.id]));
  const draw=()=>{$('.dots').innerHTML=l.k.map((k,j)=>`<button class="${S.done[k.id]?'done':''}" ${j===c?'aria-current="true"':''} aria-label="Task ${j+1}${S.done[k.id]?', done':''}">${j+1}</button>`).join('');$$('.dots button').forEach((b,j)=>b.onclick=()=>{c=j;draw()});task(l.k[c],$('#t'),c<l.k.length-1?()=>{c++;draw();$('#tasks').scrollIntoView({block:'start'})}:null)};draw();
@@ -337,46 +367,92 @@ const zoom=img=>{const d=document.createElement('dialog');d.className='lb';d.inn
  let shut=0;const close=()=>{if(shut++)return;if(calm)return d.close();d.classList.add('out');big.animate([{transform:'none'},{transform:A(),opacity:.3}],{duration:180,easing:'cubic-bezier(.6,0,1,1)',fill:'forwards'}).onfinish=()=>d.close()};
  d.onclick=close;d.oncancel=e=>{e.preventDefault();close()};d.onclose=()=>{d.remove();img.closest('button').focus({preventScroll:true})}};
 const PIV=(a,on)=>`<nav class="piv" aria-label="Section">${a.map(([h,t])=>`<a href="#${h}"${h===on?' aria-current="page"':''}>${t}</a>`).join('')}</nav>`;
-const PR=[['practice','Mixed'],['models','Processes'],['pictures','Pictures'],['fixes','Corrections']],EX=[['exam','Questions'],['mock','Mock paper'],['words','Command words']];
+const PR=[['practice','Mixed'],['models','Processes'],['make','Make'],['pictures','Pictures'],['fixes','Corrections']],EX=[['exam','Questions'],['mock','Mock paper'],['words','Command words']];
 function practice(){
  let q=[],i=0;const pool=()=>ALL.filter(k=>k.y!=='w'&&inTopic(k.l,S.pt));
  main.innerHTML=`<h2>Practice</h2>${PIV(PR,'practice')}<label class="one">${topicSel('pt',S.pt)}</label><div id="px"></div>`;
- const start=()=>{q=pool().map(k=>[Math.random()**(1/(1+(S.miss[k.id]||0)*3+(S.done[k.id]?0:.6))),k]).sort((a,b)=>b[0]-a[0]).slice(0,10).map(x=>x[1]);i=0;step()};
- const step=()=>{const h=$('#px');if(i>=q.length){h.innerHTML='<section class="tasks"><h3>Set done</h3><div class="task"><button class="go">Ten more</button></div></section>';$('button',h).onclick=start;return}
-  h.innerHTML=`<section class="tasks in"><h3>${i+1} of ${q.length} <a class="tag" href="#${q[i].l.id}">${esc(q[i].l.t)}</a></h3><i class="pb" style="width:${i*10}%"></i><div id="t"></div></section>`;task(q[i],$('#t'),()=>{i++;step()})};$('#pt').onchange=e=>{S.pt=e.target.value;save();start()};start();
+ const start=()=>{q=pool().map(k=>[Math.random()**(1/(1+(S.miss[k.id]||0)*3+(S.done[k.id]?0:.6))),k]).sort((a,b)=>b[0]-a[0]).slice(0,10).map(x=>x[1]);i=0;S.run={g:S.pt||'',q:q.map(k=>k.id),a:{}};step()};
+ const step=()=>{S.run.i=i;save();const h=$('#px');if(i>=q.length){h.innerHTML='<section class="tasks"><h3>Set done</h3><div class="task"><button class="go">Ten more</button></div></section>';$('button',h).onclick=start;return}
+  h.innerHTML=`<section class="tasks in"><h3>${i+1} of ${q.length} <a class="tag" href="#${q[i].l.id}">${esc(q[i].l.t)}</a></h3><i class="pb" style="width:${i*10}%"></i><div id="t"></div></section>`;task(q[i],$('#t'),()=>{i++;step()},()=>S.run.a)};$('#pt').onchange=e=>{S.pt=e.target.value;save();start()};
+ const R=S.run,B=tasksBy();if(R&&R.g===(S.pt||'')&&R.i<R.q.length&&R.q.every(x=>B.has(x))){q=R.q.map(x=>B.get(x));i=R.i;step()}else start();
 }
 // ---------- name the picture
 const PQ={'Joining metal':{mig:'MIG welding',tig:'TIG welding',spot:'Spot welding',brazing:'Brazing',oxy:'Oxy-fuel welding',rivet:'Pop riveting'},'Shaping metal':{sandcast:'Sand casting',diecast:'Die casting',spinning:'Spinning',deepdraw:'Deep drawing',pressbrake:'Bending on a press brake',blacksmith:'Forging'},Cutting:{laser:'Laser cutting',plasma:'Plasma cutting',milling:'Milling',turning:'Turning on a lathe',cncrouter:'CNC routing'},'Forming wood':{steambend:'Steam bending',lamination:'Laminating',woodturning:'Wood turning',comb:'Comb joint',dovetail:'Dovetail joint'},'Forming polymers':{vacuum:'Vacuum forming',blow:'Blow moulding',injection:'Injection moulding',rotational:'Rotational moulding',extrusion:'Extrusion',compression:'Compression moulding'},Finishes:{galv:'Galvanising',powder:'Powder coating',electroplate:'Electroplating',anodise:'Anodising',offset:'Offset lithography',screenprint:'Screen printing',embossp:'Embossing'},Materials:{glulam:'Glulam',plywood:'Plywood',mdf:'MDF',corrugated:'Corrugated card',rebar:'Reinforced concrete',carbonf:'CFRP',kevlar:'Kevlar',polymorph:'Polymorph',pmc:'Precious metal clay',xps:'Styrofoam'},'Smart materials':{elwire:'Electroluminescent wire',nitinol:'Shape memory alloy',thermo:'Thermochromic material',phos:'Phosphorescent pigment'},'Design tools':{fea:'FEA',cfd:'CFD',fdm:'FDM 3D printing',sla:'Stereolithography',agv:'Automated guided vehicle',jig:'A jig'},'Design movements':{morris:'Arts and Crafts',nouveau:'Art Nouveau',chrysler:'Art Deco',bauhaus:'Bauhaus',memphis:'Memphis',utility:'Utility furniture'},'Famous designs':{juicy:'Juicy Salif, Philippe Starck',dc01:'DC01, James Dyson',roadsign:'Road sign, Margaret Calvert',sk4:'SK4, Dieter Rams',eames:'Lounge chair, Charles and Ray Eames',brandt:'Teapot, Marianne Brandt',wassily:'Wassily chair, Marcel Breuer',mackin:'Chair, Charles Rennie Mackintosh',wagen:'Table lamp, Wilhelm Wagenfeld',guggen:'Guggenheim Museum, Frank Lloyd Wright'},'Measuring tools':{micro:'Micrometer',caliper:'Vernier callipers',gauge:'Marking gauge',square:'Try square',dti:'Dial test indicator',cmm:'Coordinate measuring machine probe',gonogo:'Go/no-go gauge'},Symbols:{mobius:'Mobius loop',weee:'WEEE, keep out of general waste',ce:'CE and UKCA marking',cc41:'CC41 Utility mark',kite:'Kitemark',ric:'Resin identification code'},'Test methods':{tunnel:'Wind tunnel',anechoic:'Anechoic chamber',crash:'Crash test',ndt:'Ultrasonic testing'},Testing:{hardness:'Vickers hardness test',tensile:'Tensile test',snapfit:'Cantilever snap fit',crystal:'Metal grain structure'}};
 function pictures(){
  const all=Object.entries(PQ).flatMap(([g,o])=>Object.entries(o).map(([f,a])=>({f,a,g})));S.pq??={};let q,i,ok;
  main.innerHTML=`<h2>Practice</h2>${PIV(PR,'pictures')}<div id="px"></div>`;const h=$('#px');
- const start=()=>{q=all.map(x=>[Math.random()**(1/(1+(S.pq[x.f]||0))),x]).sort((a,b)=>b[0]-a[0]).slice(0,10).map(x=>x[1]);i=ok=0;step()};
- const step=()=>{if(i>=q.length){h.innerHTML=`<section class="tasks in"><h3>${ok} of 10</h3><div class="task"><button class="go">Ten more</button></div></section>`;$('button',h).onclick=start;return}
+ const start=()=>{q=all.map(x=>[Math.random()**(1/(1+(S.pq[x.f]||0))),x]).sort((a,b)=>b[0]-a[0]).slice(0,10).map(x=>x[1]);i=ok=0;step()},put=()=>{S.prun={q:q.map(x=>x.f),i,ok};save()};
+ const step=()=>{put();if(i>=q.length){h.innerHTML=`<section class="tasks in"><h3>${ok} of 10</h3><div class="task"><button class="go">Ten more</button></div></section>`;$('button',h).onclick=start;return}
   const c=q[i],same=shuffle(Object.values(PQ[c.g]).filter(x=>x!==c.a)),rest=shuffle(all.filter(x=>x.g!==c.g).map(x=>x.a)),o=shuffle([c.a,...[...same,...rest].slice(0,3)]);
   h.innerHTML=`<section class="tasks in pq"><img src="${IMGSRC(c.f)}" alt="Picture to identify"><div><h3>${i+1} of 10</h3><i class="pb" style="width:${i*10}%"></i><div class="opts">${o.map(x=>`<button>${esc(x)}</button>`).join('')}</div><div class="bar"></div></div></section>`;
-  let first=1;$$('.opts button',h).forEach(b=>b.onclick=()=>{const r=b.textContent===c.a;b.classList.add(r?'right':'wrong');b.disabled=true;if(first){first=0;if(r)ok++;S.pq[c.f]=r?0:(S.pq[c.f]||0)+2;save()}if(r){$$('.opts button',h).forEach(x=>x.disabled=true);$('.bar',h).innerHTML='<button class="go">Next</button>';$('.bar button',h).onclick=()=>{i++;step()};$('.bar button',h).focus()}})};start();
+  let first=1;$$('.opts button',h).forEach(b=>b.onclick=()=>{const r=b.textContent===c.a;b.classList.add(r?'right':'wrong');b.disabled=true;if(first){first=0;if(r)ok++;S.pq[c.f]=r?0:(S.pq[c.f]||0)+2;save()}if(r){$$('.opts button',h).forEach(x=>x.disabled=true);$('.bar',h).innerHTML='<button class="go">Next</button>';$('.bar button',h).onclick=()=>{i++;step()};$('.bar button',h).focus()}})};
+ const R=S.prun;if(R&&R.i<R.q.length&&R.q.every(f=>all.some(x=>x.f===f))){q=R.q.map(f=>all.find(x=>x.f===f));i=R.i;ok=R.ok;step()}else start();
 }
 // ---------- flashcards
+const FC=[['cards','Cards'],['learn','Learn']];
+const cardTopic=v=>/^P\d$/.test(v)||GROUPS.includes(v)||L.some(l=>'L:'+l.id===v)?v:'All topics';
+const inCards=(l,v)=>v.startsWith('L:')?l.id===v.slice(2):inTopic(l,v);
+const cardSel=v=>`<label class="one"><select id="fg" aria-label="Topic"><option>All topics</option>${[1,2].map(n=>`<option value="P${n}"${v==='P'+n?' selected':''}>All of Paper ${n}</option>${GP(n).map(g=>`<optgroup label="Paper ${n}: ${g}"><option value="${g}"${g===v?' selected':''}>All of ${g}</option>${L.filter(l=>l.g===g).map(l=>`<option value="L:${l.id}"${'L:'+l.id===v?' selected':''}>${esc(l.t)}</option>`).join('')}</optgroup>`).join('')}`).join('')}</select></label>`;
+let keys=null;addEventListener('keydown',e=>{if(!keys||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('select,textarea,input[type=search],a,dialog'))return;keys(e)});
 function cards(){
- let g=GROUPS.includes(S.fcg)||/^P\d$/.test(S.fcg)?S.fcg:'All topics',q=[],n=0;
- main.innerHTML=`<h2>Flashcards</h2><label class="one">${topicSel('fg',g)}</label><div id="fx"></div>`;
+ let g=cardTopic(S.fcg),q=[],n=0,total=0,busy=0;
+ main.innerHTML=`<h2>Flashcards</h2>${PIV(FC,'cards')}${cardSel(g)}<div id="fx"></div>`;
  $('#fg').onchange=e=>{g=S.fcg=e.target.value;save();start()};
- const pool=()=>CARDS.filter(c=>inTopic(c.l,g));
- const start=()=>{const p=pool();q=[...shuffle(p.filter(c=>S.fc[c.id]&&due(c))),...shuffle(p.filter(c=>!S.fc[c.id]))].slice(0,20);n=0;show()};
- const show=()=>{const p=pool(),bx=[0,0,0,0,0,0];p.forEach(c=>bx[S.fc[c.id]?.[0]??5]++);const c=q[0],known=bx[3]+bx[4];
-  $('#fx').innerHTML=c?`<div class="stage"><div class="card3" id="cd" tabindex="0" role="button" aria-label="Turn the card over"><div class="face"><small>${esc(c.l.t)}. ${esc(c.t)}</small><b>${md(c.f)}</b></div><div class="face back" aria-hidden="true"><b>${md(c.f)}</b>${c.b.map(([h,t])=>`<p><small>${esc(h||'')}</small>${md(t)}</p>`).join('')}</div></div></div><div class="bar mid" id="fb"><button class="go" id="turn">Turn over</button></div><p class="sub mid">${q.length} left · ${known} of ${p.length} known</p>`:`<section class="tasks in"><h3>Done for now</h3><div class="task"><p>${known} of ${p.length} known.</p><button class="go" id="more">More cards</button></div></section>`;
-  if(!c){$('#more').onclick=start;return}
-  let back=0;const cd=$('#cd'),turn=()=>{back=1-back;cd.classList.toggle('over',!!back);$('.back',cd).setAttribute('aria-hidden',!back);$('.face',cd).setAttribute('aria-hidden',!!back);if(back&&!$('#good')){$('#fb').innerHTML='<button id="bad">Again</button><button class="go" id="good">Knew it</button>';$('#bad').onclick=()=>mark(0);$('#good').onclick=()=>mark(1);$('#good').focus({preventScroll:true})}};
-  const mark=k=>{const o=S.fc[c.id]?.[0]??0,x=k?Math.min(4,o+1):0;S.fc[c.id]=[x,k?Date.now()+GAP[x]*DAY-36e5:Date.now()];save();q.shift();if(!k)q.splice(Math.min(4,q.length),0,c);if(calm)return show();cd.classList.add(k?'gone':'under');setTimeout(()=>location.hash==='#cards'&&show(),170)};
-  cd.onclick=turn;$('#turn').onclick=turn;cd.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();turn()}}};
+ const pool=()=>CARDS.filter(c=>inCards(c.l,g));
+ const start=()=>{const p=pool();q=[...shuffle(p.filter(c=>S.fc[c.id]&&due(c))),...shuffle(p.filter(c=>!S.fc[c.id]))].slice(0,20);total=q.length;show()};
+ const show=()=>{busy=0;const p=pool(),c=q[0],known=p.filter(c=>S.fc[c.id]?.[0]>0).length,h=$('#fx');keys=null;
+  if(!c){h.innerHTML=`<section class="tasks in"><h3>Done for now</h3><div class="task"><p>You know ${known} of ${p.length} cards here.${known===p.length?' Cards come back when they’re due.':''}</p><div class="bar">${known<p.length||p.some(due)?'<button class="go" id="more">More cards</button>':''}<a class="btn" href="#learn">Learn</a></div></div></section>`;const m=$('#more');if(m)m.onclick=start;return}
+  h.innerHTML=`<div class="stage"><div class="fchd"><a href="#${c.l.id}">${esc(c.l.t)}</a><span>${q.length} left</span></div><i class="pb" style="width:${(total-q.length)/total*100}%"></i><div class="deck${q.length>1?' more':''}"><div class="mover"><div class="card3" id="cd" tabindex="0" role="button" aria-label="Turn the card over"><div class="face"><b>${md(c.q)}</b></div><div class="face back" aria-hidden="true"><small>${md(c.q)}</small><div class="ans">${answer(c)}</div></div></div></div></div><div class="fcb"><button class="go" id="turn">Turn over</button></div><p class="sub mid">You know ${known} of ${p.length}</p></div>`;
+  let back=0;const cd=$('#cd');
+  const turn=()=>{if(busy)return;back=1-back;cd.classList.toggle('over',!!back);$('.back',cd).setAttribute('aria-hidden',!back);$('.face',cd).setAttribute('aria-hidden',!!back);if(back&&!$('#good')){$('.fcb',h).innerHTML='<button id="bad">Again</button><button class="go" id="good">Knew it</button>';$('#bad').onclick=()=>mark(0);$('#good').onclick=()=>mark(1)}};
+  const mark=k=>{if(busy)return;busy=1;const o=S.fc[c.id]?.[0]??0,x=k?Math.min(4,o+1):0;S.fc[c.id]=[x,k?Date.now()+GAP[x]*DAY-36e5:Date.now()];save();q.shift();if(!k)q.splice(Math.min(4,q.length),0,c);
+   if(calm)return show();const s=k?1:-1;$('.mover',h).animate([{transform:'none',opacity:1},{transform:`translateX(${s*70}%) rotate(${s*5}deg)`,opacity:0}],{duration:200,easing:'cubic-bezier(.5,0,1,.7)',fill:'forwards'}).onfinish=()=>{if(cd.isConnected)show()}};
+  cd.onclick=turn;$('#turn').onclick=turn;
+  keys=e=>{if(e.key===' '||e.key==='Enter'){if(e.target.closest('button'))return;e.preventDefault();turn()}else if(back&&(e.key==='1'||e.key==='ArrowLeft'))mark(0);else if(back&&(e.key==='2'||e.key==='ArrowRight'))mark(1)}};
+ start();
+}
+// ---------- learn: choose the answer, then recall it. Two right in a row, in different rounds, and a card is learnt
+const bare=s=>norm(s).replace(/[®“”"]/g,'').replace(/ (joint|joints|welding|cutting|production|prototype|drawing|testing|test|snap fit|label|method|research|data|recycling|agent|polymer|polymers|adhesive|printing|energy|mark|group|metal|inspection)$/,'').trim();
+const names=c=>[...new Set([c.name,c.f,...c.alt.split('/').filter(Boolean),c.alt].flatMap(s=>{const m=s.match(/^(.*?) ?\((.*?)\)$/);return m?[s.replace(/[()]/g,''),m[1],...(/\d|:|made/.test(m[2])?[]:m[2].split(/, | or /))]:[s]}).filter(Boolean).flatMap(s=>[norm(s),bare(s)]))].filter(Boolean);
+const flat=v=>v.replace(/[()]/g,''),same=(v,c)=>(v=flat(v),names(c).some(n=>n===norm(v)||n===bare(v))),close=(v,c)=>(v=flat(v),names(c).some(n=>near(norm(v),n)<9||near(bare(v),n)<9));
+const hide=(t,c)=>names(c).filter(n=>n.length>3).sort((a,b)=>b.length-a.length).reduce((t,n)=>t.replace(new RegExp('(?<![\\w-])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'[ -]')+'s?(?![\\w-])','gi'),'…'),t);
+const clue=c=>c.b.map(([h,t])=>`<p>${h?`<small>${esc(h)}</small>`:''}${md(hide(t,c))}</p>`).join('');
+const sib=(c,ok)=>{const r=CARDS.filter(x=>x!==c&&x.key===c.key&&ok(x)),m=r.length>=2?[]:CARDS.filter(x=>x!==c&&x.key!==c.key&&x.l===c.l&&ok(x)),z=r.length+m.length>=2?[]:CARDS.filter(x=>x.l!==c.l&&x.l.g===c.l.g&&ok(x));return [...shuffle(r),...shuffle(m),...shuffle(z)]};
+const pick4=(c,ok,txt)=>{const o=[c],seen=new Set([txt(c)]);for(const x of sib(c,ok)){if(o.length===4)break;if(!seen.has(txt(x))){seen.add(txt(x));o.push(x)}}return shuffle(o)};
+function learn(){
+ S.ln??={};S.lo??={type:1};if(S.fcg==null)S.fcg='L:'+(S.last||'metals');
+ let g=cardTopic(S.fcg),round=0,q=[],size=0,right=0,missed=new Set(),moved=[];
+ main.innerHTML=`<h2>Flashcards</h2>${PIV(FC,'learn')}<div class="lset">${cardSel(g)}<label class="tog"><input type="checkbox" id="ty"${S.lo.type?' checked':''}><span>Typed answers</span></label></div><div id="fx"></div>`;
+ const h=$('#fx'),lv=c=>S.ln[c.id]||0,pool=()=>CARDS.filter(c=>inCards(c.l,g));
+ $('#fg').onchange=e=>{g=S.fcg=e.target.value;save();round=0;start()};$('#ty').onchange=e=>{S.lo.type=+e.target.checked;save()};
+ const meter=()=>{const p=pool(),a=p.filter(c=>lv(c)===2).length,b=p.filter(c=>lv(c)===1).length;return `<div class="lm" role="img" aria-label="${a} learnt, ${b} still learning, ${p.length-a-b} new"><i style="flex:${a}"></i><i style="flex:${b}"></i><i style="flex:${p.length-a-b}"></i></div><p class="lk"><span><b>${a}</b> learnt</span><span><b>${b}</b> still learning</span><span><b>${p.length-a-b}</b> new</span></p>`};
+ const start=()=>{const p=pool(),mid=shuffle(p.filter(c=>lv(c)===1)),fresh=shuffle(p.filter(c=>lv(c)===0));keys=null;
+  if(!mid.length&&!fresh.length){h.innerHTML=`${meter()}<section class="tasks in"><h3>All ${p.length} learnt</h3><div class="task"><div class="bar"><button class="go" id="again">Start again</button><a class="btn" href="#cards">Cards</a></div></div></section>`;$('#again').onclick=()=>{p.forEach(c=>delete S.ln[c.id]);save();round=0;start()};return}
+  const m=mid.slice(0,Math.max(4,7-fresh.length));q=shuffle([...m,...fresh.slice(0,7-m.length)]);size=q.length;right=0;missed=new Set();moved=[...q];round++;ask()};
+ const done=()=>{keys=null;h.innerHTML=`${meter()}<section class="tasks in"><h3>Round ${round} done</h3><div class="task"><ul class="lres">${moved.map(c=>`<li class="${lv(c)===2?'l2':'l1'}"><small>${lv(c)===2?'Learnt':'Still learning'}</small><b>${md(c.q)}</b><div>${answer(c)}</div></li>`).join('')}</ul><div class="bar"><button class="go" id="nx">Next round</button></div></div></section>`;const go=$('#nx');go.onclick=start;keys=e=>{if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();start()}};scrollTo(0,0)};
+ const ask=()=>{const c=q[0];if(!c)return done();
+  const lvl=lv(c),rev=!!c.back,typed=lvl===1&&rev&&c.type&&S.lo.type&&Math.min(...names(c).map(n=>n.split(' ').length))<=3,recall=lvl===1&&!typed&&!rev;
+  const opts=typed||recall?[]:rev?pick4(c,x=>!!x.back,x=>x.name):pick4(c,x=>x.key!==x.l.id||!x.back,x=>x.b.map(b=>b[1]).join());
+  h.innerHTML=`${meter()}<section class="tasks lq"><h3><span>${rev?md(c.back):md(c.q)}</span><small>${right} of ${size}</small></h3><i class="pb" style="width:${right/size*100}%"></i><div class="task">${rev?`<div class="clue">${clue(c)}</div>`:''}<div class="body">${typed?'<label class="one"><input id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="Your answer"></label>':recall?'':`<div class="opts${rev?' two4':''}">${opts.map((o,i)=>`<button data-i="${i}"><i>${i+1}</i><span>${rev?esc(o.name):answer(o)}</span></button>`).join('')}</div>`}</div><div class="msg" aria-live="polite"></div><div class="bar"></div></div></section>`;
+  const msg=$('.msg',h),bar=$('.bar',h),btn=(t,f,k='')=>{const b=document.createElement('button');b.textContent=t;b.className=k;b.onclick=f;bar.append(b);return b};let over=0;
+  const settle=ok=>{q.shift();if(ok){right++;S.ln[c.id]=missed.has(c)?1:Math.min(2,lvl+1)}else{missed.add(c);S.ln[c.id]=0;q.splice(Math.min(3,q.length),0,c)}save()};
+  const finish=(ok,html,redo)=>{if(over)return;over=1;const before=S.ln[c.id]||0;settle(ok);msg.innerHTML=html;bar.innerHTML='';const n=btn('Next',ask,'go');if(redo)btn('I was right',()=>{const i=q.indexOf(c);if(i>=0)q.splice(i,1);missed.delete(c);right++;S.ln[c.id]=Math.min(2,before+1);save();ask()});n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'});keys=e=>{if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();ask()}}};
+  if(typed){const inp=$('#ans');const go=()=>{const v=inp.value.trim();if(!v||over)return;const other=CARDS.some(x=>x!==c&&x.l===c.l&&x.back&&same(v,x)),ok=same(v,c)||!other&&close(v,c);inp.disabled=true;inp.classList.add(ok?'right':'wrong');finish(ok,ok?`<p class="good">${esc(c.name)}</p>`:`<p class="bad">The answer is ${esc(c.name)}</p>`,!ok)};
+   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}};btn('Check',go,'go');btn('Don’t know',()=>{inp.disabled=true;finish(0,`<p class="bad">The answer is ${esc(c.name)}</p>`)});keys=null;inp.focus({preventScroll:true})}
+  else if(recall){const show=()=>{if(over||$('#kn'))return;msg.innerHTML=`<div class="full">${answer(c)}</div>`;bar.innerHTML='';btn('Didn’t know',()=>{over=1;settle(0);ask()});btn('Knew it',()=>{over=1;settle(1);ask()},'go').id='kn'};btn('Show answer',show,'go');
+   keys=e=>{const k=$('#kn');if((e.key==='Enter'||e.key===' ')&&!e.target.closest('button')){e.preventDefault();show()}else if(k&&e.key==='1')k.previousElementSibling.click();else if(k&&e.key==='2')k.click()}}
+  else{const B=$$('.opts button',h),choose=i=>{if(over||!B[i])return;const ok=opts[i]===c;B.forEach((b,j)=>{b.disabled=true;if(opts[j]===c)b.classList.add('right')});if(!ok)B[i].classList.add('wrong');finish(ok,ok?'<p class="good">Correct</p>':`<p class="bad">${rev?`That was ${esc(c.name)}`:'Not quite. The right answer is in green'}</p>`)};
+   B.forEach((b,i)=>b.onclick=()=>choose(i));btn('Don’t know',()=>{if(over)return;B.forEach((b,j)=>{b.disabled=true;if(opts[j]===c)b.classList.add('right')});finish(0,'<p class="bad">The right answer is in green</p>')});keys=e=>{if(/^[1-4]$/.test(e.key))choose(+e.key-1)}}
+ };
  start();
 }
 // ---------- exam questions, mock paper, command words
 function exam(){
  const pool=ALL.filter(k=>k.y==='w');let g=S.eg||'All topics',w=S.cw||'All commands',cur;S.cw='';
  main.innerHTML=`<h2>Exam</h2>${PIV(EX,'exam')}<div class="two"><label class="one"><span class="sub">Topic</span>${topicSel('eg',g)}</label><label class="one"><span class="sub">Command word</span><select id="ew"><option>All commands</option>${Object.keys(CMD).filter(c=>pool.some(k=>cmds(k.q).includes(c))).map(x=>`<option${x===w?' selected':''}>${x}</option>`).join('')}</select></label></div><div id="ex"></div>`;
- const next=()=>{const a=pool.filter(k=>inTopic(k.l,g)&&(w==='All commands'||cmds(k.q).includes(w)));if(!a.length)return $('#ex').innerHTML='<section class="tasks"><h3>No questions for that mix</h3></section>';const p=a.length>1?a.filter(k=>k!==cur):a,n=p.filter(k=>!S.done[k.id]);cur=shuffle(n.length?n:p)[0];$('#ex').innerHTML=`<section class="tasks in"><h3>${mins(cur.m,cur.l.n)} <a class="tag" href="#${cur.l.id}">${esc(cur.l.t)}</a></h3><div id="t"></div></section>`;task(cur,$('#t'),next)};
- $('#eg').onchange=e=>{g=S.eg=e.target.value;save();next()};$('#ew').onchange=e=>{w=e.target.value;next()};next();
+ const next=()=>{const a=pool.filter(k=>inTopic(k.l,g)&&(w==='All commands'||cmds(k.q).includes(w)));if(!a.length)return $('#ex').innerHTML='<section class="tasks"><h3>No questions for that mix</h3></section>';const p=a.length>1?a.filter(k=>k!==cur):a,n=p.filter(k=>!S.done[k.id]);cur=shuffle(n.length?n:p)[0];paint()};
+ const paint=()=>{S.ex=cur.id;save();$('#ex').innerHTML=`<section class="tasks in"><h3>${mins(cur.m,cur.l.n)} <a class="tag" href="#${cur.l.id}">${esc(cur.l.t)}</a></h3><div id="t"></div></section>`;task(cur,$('#t'),next)};
+ $('#eg').onchange=e=>{g=S.eg=e.target.value;save();next()};$('#ew').onchange=e=>{w=e.target.value;next()};cur=w==='All commands'&&pool.find(k=>k.id===S.ex&&inTopic(k.l,g))||undefined;cur?paint():next();
 }
 function words(){const pool=ALL.filter(k=>k.y==='w');
  main.innerHTML=`<h2>Exam</h2>${PIV(EX,'words')}<div class="cw">${Object.entries(CMD).map(([c,[m,d,ao]])=>{const n=pool.filter(k=>cmds(k.q).includes(c)).length;return `<section><small>${ao}</small><h3>${c}</h3><p>${m}.</p><p class="do">${d}</p>${n?`<button data-c="${c}">${n} question${n>1?'s':''}</button>`:''}</section>`}).join('')}</div><p class="from">Meanings: <a href="https://www.aqa.org.uk/resources/design-and-technology/teach/command-words" target="_blank" rel="noopener">AQA</a></p>`;
@@ -385,24 +461,94 @@ let mockT=0;
 function mock(){
  const mk=k=>k.y==='w'?k.m:Math.min(4,Math.max(2,k.d.length));
  main.innerHTML=`<h2>Exam</h2>${PIV(EX,'mock')}<div id="mk"></div>`;const h=$('#mk');
- const menu=()=>{h.innerHTML=`${[1,2].map(n=>`<h3 class="mh">Paper ${n}</h3><div class="tiles mt3">${[20,40,n===2?80:120].map((m,i)=>`<button class="tile" style="--g:${['#008272','#0078d7','#d83b01'][i]}" data-m="${m}" data-n="${n}"><span class="cap"><span class="fig">${m}</span><b>marks</b><small>${m===120?'2 h 30 min':m===80?'1 h 30 min':m*(n===2?1.125:1.25)+' min'}</small></span></button>`).join('')}</div>`).join('')}${S.mocks.length?`<h3 class="mh">Past papers</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Paper</th><th>Score</th><th>AO4 know and apply</th><th>AO3 analyse and evaluate</th></tr></thead><tbody>${S.mocks.slice(-10).reverse().map(x=>`<tr><td>${esc(x.d)}</td><td>${x.n||1}</td><td>${x.s} of ${x.m} (${Math.round(x.s/x.m*100)}%)</td><td>${x.a4.join(' of ')}</td><td>${x.a3.join(' of ')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
-  $$('.mt3 button',h).forEach(b=>b.onclick=()=>run(+b.dataset.m,+b.dataset.n))};
+ const menu=()=>{const U=S.paper;h.innerHTML=`${U?`<section class="blk"><h3>Paper ${U.n} in progress</h3><div class="bar"><button class="go" id="mgo">Carry on</button></div></section>`:''}${[1,2].map(n=>`<h3 class="mh">Paper ${n}</h3><div class="tiles mt3">${[20,40,n===2?80:120].map((m,i)=>`<button class="tile" style="--g:${['#008272','#0078d7','#d83b01'][i]}" data-m="${m}" data-n="${n}"><span class="cap"><span class="fig">${m}</span><b>marks</b><small>${m===120?'2 h 30 min':m===80?'1 h 30 min':m*(n===2?1.125:1.25)+' min'}</small></span></button>`).join('')}</div>`).join('')}${S.mocks.length?`<h3 class="mh">Past papers</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Paper</th><th>Score</th><th>AO4 know and apply</th><th>AO3 analyse and evaluate</th><th>Answers</th></tr></thead><tbody>${S.mocks.map((x,j)=>[x,j]).slice(-10).reverse().map(([x,j])=>`<tr><td>${esc(x.d)}</td><td>${x.n||1}</td><td>${x.s} of ${x.m} (${Math.round(x.s/x.m*100)}%)</td><td>${x.a4.join(' of ')}</td><td>${x.a3.join(' of ')}</td><td>${x.p?`<button data-j="${j}">Open</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  $$('.mt3 button',h).forEach(b=>b.onclick=()=>run(+b.dataset.m,+b.dataset.n));$$('[data-j]',h).forEach(b=>b.onclick=()=>open(S.mocks[+b.dataset.j],1));if(U)$('#mgo').onclick=()=>open(U)};
  const run=(T,N)=>{const W=ALL.filter(k=>k.y==='w'&&k.l.n===N),C=ALL.filter(k=>k.y==='c'&&k.l.n===N),SP=N===2?67.5e3:75e3;let best=null;for(let t=0;t<400;t++){const p=[],calcs=T===20?1:T===40?2:4;let s=0;for(const k of shuffle(C).slice(0,calcs)){if(s+mk(k)<=T){p.push(k);s+=mk(k)}}for(const k of shuffle(W)){if(s+k.m<=T&&p.filter(x=>x.l===k.l).length<2){p.push(k);s+=k.m}}if(!best||s>best.s)best={p,s};if(s===T)break}
-  const P=shuffle(best.p).sort((a,b)=>mk(a)-mk(b)>5?1:0),tot=best.s,end=Date.now()+tot*SP,ans={};
+  S.paper={n:N,p:shuffle(best.p).sort((a,b)=>mk(a)-mk(b)>5?1:0).map(k=>k.id),left:best.s*SP,a:{},t:{}};save();open(S.paper)};
+ // draws a paper from its saved state: a new one, one in progress, or a finished one to read again
+ const open=(M,old)=>{const B=tasksBy(),P=M.p.map(x=>B.get(x)).filter(Boolean),N=M.n,tot=P.reduce((s,k)=>s+mk(k),0),end=Date.now()+M.left;
   h.innerHTML=`<div class="clockbar"><b id="mt">${mins(tot,N)}</b><span>${tot} marks</span><button class="go" id="fin">Finish</button></div>${P.map((k,i)=>`<section class="tasks" data-i="${i}"><div class="task"><small class="qn">0${i+1}`.replace(/>0(\d\d)$/,'>$1')+`</small>${k.y==='w'?figure(k):''}<p class="q">${qtext(k.q)} <span class="mk">[${mk(k)} marks]</span></p>${k.y==='w'?`<textarea aria-label="Answer ${i+1}"></textarea>`:`<label class="one"><input inputmode="decimal" autocomplete="off" aria-label="Answer ${i+1} in ${esc(k.u)}" placeholder="Answer in ${esc(k.u)}"></label><textarea class="sm" aria-label="Working ${i+1}" placeholder="Working"></textarea>`}<div class="mark"></div></div></section>`).join('')}<button class="go" id="fin2">Finish</button>`;
-  scrollTo(0,0);clearInterval(mockT);mockT=setInterval(()=>{const t=$('#mt');if(!t)return clearInterval(mockT);const s=Math.round((end-Date.now())/1000),a=Math.abs(s);t.textContent=`${s<0?'+':''}${a>=3600?Math.floor(a/3600)+':':''}${String(Math.floor(a%3600/60)).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`;t.classList.toggle('low',s<120)},1000);
-  const finish2=()=>{clearInterval(mockT);const got=P.map(()=>0),is3=k=>k.y==='w'&&cmds(k.q).some(c=>CMD[c][2]==='AO3');$('#fin2').remove();
+  $$('section',h).forEach((x,i)=>$$('textarea,input',x).forEach((t,j)=>{t.value=M.a[P[i].id]?.[j]||'';t.oninput=()=>{(M.a[P[i].id]??=[])[j]=t.value;save()}}));
+  scrollTo(0,0);clearInterval(mockT);mockT=setInterval(()=>{const t=$('#mt');if(!t)return clearInterval(mockT);const s=Math.round((end-Date.now())/1000),a=Math.abs(s);if(s!==Math.round(M.left/1000)){M.left=end-Date.now();if(s%5===0)save()}t.textContent=`${s<0?'+':''}${a>=3600?Math.floor(a/3600)+':':''}${String(Math.floor(a%3600/60)).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`;t.classList.toggle('low',s<120)},1000);
+  const finish2=()=>{clearInterval(mockT);if(!old){M.fin=1;save()}const got=P.map(()=>0),is3=k=>k.y==='w'&&cmds(k.q).some(c=>CMD[c][2]==='AO3');$('#fin2').remove();
    const up=()=>{const s=got.reduce((a,b)=>a+b,0);$('#mt').textContent=`${s} of ${tot}`;$('#mt').classList.remove('low');return s};
    $$('section',h).forEach((x,i)=>{const k=P[i],m=mk(k),b=$('.mark',x);$$('textarea,input',x).forEach(t=>t.readOnly=true);
-    if(k.y==='c'){const v=parseFloat(($('input',x).value||'').replace(/[£,\s]/g,'')),ok=Math.abs(v-k.a)<=k.tol+1e-9;if(ok)got[i]=m;b.innerHTML=`<p class="${ok?'good':'bad'}">${ok?`${m} of ${m}`:`The answer is ${k.a.toLocaleString('en-GB')} ${esc(k.u)}`}</p>${ok?'':`<label>Method marks <select>${Array.from({length:m},(_,j)=>`<option>${j}</option>`).join('')}</select></label>`}<div class="work"></div>`;showMath($('.work',b),k.d);if(!ok)$('select',b).onchange=e=>{got[i]=+e.target.value;up()}}
-    else{b.innerHTML=`${chips(k)}<ul class="pts">${k.d.map((p,j)=>`<li><label><input type="checkbox" id="m${i}_${j}"><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><details class="model"><summary>Model answer</summary><p>${md(k.e)}</p></details>`;const u=()=>{got[i]=Math.min(m,$$('.pts input',b).filter(z=>z.checked).length);$('.score',b).innerHTML=`<strong>${got[i]} of ${m}</strong>${band(got[i],m)}`;up()};$$('.pts input',b).forEach(z=>z.onchange=u);u()}});
-   const f=$('#fin');f.textContent='Save score';f.onclick=()=>{const s=up(),A=w=>[P.reduce((a,k,i)=>a+(is3(k)===w?got[i]:0),0),P.reduce((a,k)=>a+(is3(k)===w?mk(k):0),0)];S.mocks.push({d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}),n:N,s,m:tot,a3:A(true),a4:A(false)});S.mocks=S.mocks.slice(-30);P.forEach((k,i)=>{if(got[i]>=mk(k)/2)S.done[k.id]=1;else S.miss[k.id]=(S.miss[k.id]||0)+1});save();prog();menu();scrollTo(0,0)};scrollTo(0,0)};
-  $('#fin').onclick=$('#fin2').onclick=finish2};
+    if(k.y==='c'){const v=parseFloat(($('input',x).value||'').replace(/[£,\s]/g,'')),ok=Math.abs(v-k.a)<=k.tol+1e-9;if(ok)got[i]=m;b.innerHTML=`<p class="${ok?'good':'bad'}">${ok?`${m} of ${m}`:`The answer is ${k.a.toLocaleString('en-GB')} ${esc(k.u)}`}</p>${ok?'':`<label>Method marks <select>${Array.from({length:m},(_,j)=>`<option>${j}</option>`).join('')}</select></label>`}<div class="work"></div>`;showMath($('.work',b),k.d);if(!ok){const z=$('select',b);got[i]=z.value=+(M.t[k.id]||0);z.disabled=!!old;z.onchange=e=>{got[i]=M.t[k.id]=+e.target.value;save();up()}}}
+    else{b.innerHTML=`${chips(k)}${wordList([...early(k),...later(k)])}<ul class="pts">${k.d.map((p,j)=>`<li><label><input type="checkbox" id="m${i}_${j}"${(M.t[k.id]||[]).includes(j)?' checked':''}${old?' disabled':''}><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><details class="model"><summary>Model answer</summary><p>${md(k.e)}</p></details>`;const u=()=>{got[i]=Math.min(m,$$('.pts input',b).filter(z=>z.checked).length);$('.score',b).innerHTML=`<strong>${got[i]} of ${m}</strong>${band(got[i],m)}`;up()};$$('.pts input',b).forEach(z=>z.onchange=()=>{M.t[k.id]=$$('.pts input',b).flatMap((x,j)=>x.checked?[j]:[]);save();u()});u()}});up();
+   const f=$('#fin');if(old){f.textContent='Back';f.onclick=()=>{menu();scrollTo(0,0)};return scrollTo(0,0)}f.textContent='Save score';f.onclick=()=>{const s=up(),A=w=>[P.reduce((a,k,i)=>a+(is3(k)===w?got[i]:0),0),P.reduce((a,k)=>a+(is3(k)===w?mk(k):0),0)];S.mocks.push({d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}),n:N,s,m:tot,a3:A(true),a4:A(false),p:M.p,a:M.a,t:M.t});delete S.paper;S.mocks=S.mocks.slice(-30);P.forEach((k,i)=>{if(got[i]>=mk(k)/2)S.done[k.id]=1;else S.miss[k.id]=(S.miss[k.id]||0)+1});save();prog();menu();scrollTo(0,0)};scrollTo(0,0)};
+  $('#fin').onclick=$('#fin2').onclick=finish2;if(old||M.fin)finish2()};
  menu();
 }
 function fixes(){main.innerHTML=`<h2>Practice</h2>${PIV(PR,'fixes')}${L.filter(l=>l.b.some(b=>b.x)).sort((a,b)=>(S.pp===2?b.n-a.n:0)).map(l=>`<section class="blk"><h3><a href="#${l.id}">${esc(l.t)}</a></h3>${l.b.flatMap(b=>b.x||[]).map(fixHtml).join('')}</section>`).join('')}`}
 function credits(){const W=new Map(L.flatMap(l=>l.b.flatMap(b=>(b.w||[]).map(w=>[w[1],w[0]]))));
- main.innerHTML=`<h2>Sources</h2><section class="blk"><h3>Web pages</h3><ul>${[...W].map(([u,t])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></section><section class="blk"><h3>Photos from Wikimedia Commons, resized or cropped</h3><ul class="ph3">${PHOTOS.map(p=>`<li><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p[1])}" target="_blank" rel="noopener">${esc(p[1].replace(/_/g,' '))}</a>${p[2]?' by '+esc(p[2]):''}, ${p[4]?`<a href="${esc(p[4])}" target="_blank" rel="noopener">${esc(p[3])}</a>`:esc(p[3]||'see file page')}</li>`).join('')}</ul></section>`}
+ main.innerHTML=`<h2>Sources</h2><section class="blk"><h3>Web pages</h3><ul>${[...W].map(([u,t])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></section><section class="blk"><h3>Photos from Wikimedia Commons, resized, cropped or turned</h3><ul class="ph3">${PHOTOS.map(p=>`<li><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p[1])}" target="_blank" rel="noopener">${esc(p[1].replace(/_/g,' '))}</a>${p[2]?' by '+esc(p[2]):''}, ${p[4]?`<a href="${esc(p[4])}" target="_blank" rel="noopener">${esc(p[3])}</a>`:esc(p[3]||'see file page')}</li>`).join('')}</ul></section>`}
+// ---------- map: every lesson is a dot, joined to the lessons it shares ideas or key words with
+const GCOL={Materials:'#4aa3ff',Processes:'#2dd4bf',Finishes:'#f472d0',Industry:'#ff8a4c',Designing:'#a98bff','Design history':'#ff6b81','Technology and society':'#67d3ff','Design process':'#b8e04a','Making and quality':'#ffc83d',Environment:'#5fd068',Standards:'#d3b58c'};
+const NET=(()=>{let n;return ()=>{if(n)return n;
+ const txt=o=>typeof o==='string'?o:Array.isArray(o)?o.map(txt).join(' \n '):o&&o.T?txt(o.T):'',T=L.map(l=>l.b.map(b=>b.t+' \n '+txt(b.h)).join(' \n ').replace(/\*\*/g,''));
+ const E=new Map(),W=[],at=id=>L.findIndex(l=>l.id===id),e=(a,b)=>{const k=a<b?a+'-'+b:b+'-'+a;if(!E.has(k))E.set(k,{a:Math.min(a,b),b:Math.max(a,b),why:'',w:[]});return E.get(k)};
+ LINKS.forEach(([a,b,why])=>e(at(a),at(b)).why=why);
+ Object.entries(KW).forEach(([h,ws])=>{const i=at(h);ws.forEach(w=>{const re=new RegExp('(?<![\\w-])(?:'+w.split('|').map(s=>s.replace(/[.*+?^$()[\]\\/]/g,'\\$&')).join('|')+')s?(?![\\w-])',/^[A-Z0-9]{2,6}(\||$)/.test(w)?'':'i'),name=w.split('|')[0],on=[];T.forEach((t,j)=>{if(j!==i&&re.test(t)){on.push(j);e(i,j).w.push(name)}});if(on.length)W.push({name,on:[i,...on]})})});
+ const R=[...E.values()].filter(x=>x.why||x.w.length>1||Math.min(...[x.a,x.b].map(i=>[...E.values()].filter(y=>y.a===i||y.b===i).length))<5);
+ const N=L.map((l,i)=>({l,i,t:l.t,c:GCOL[l.g],n:l.n,near:[]}));R.forEach(x=>{N[x.a].near.push(x);N[x.b].near.push(x)});return n={N,E:R,W}}})();
+// forces: dots push apart, links pull together, everything drifts to the middle
+const settle=(N,E,k,asp=1,len=70)=>{for(let i=0;i<N.length;i++){const a=N[i];for(let j=i+1;j<N.length;j++){const b=N[j];let x=b.x-a.x,y=b.y-a.y,d=x*x+y*y;if(d<1){x=Math.random()-.5;y=Math.random()-.5;d=1}if(d>250000)continue;const f=-k*1500/d;a.vx+=x*f/2;a.vy+=y*f/2;b.vx-=x*f/2;b.vy-=y*f/2}a.vx-=a.x*k*.03/asp;a.vy-=a.y*k*.03*asp}
+ for(const e of E){const a=N[e.a],b=N[e.b],x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y)||1,f=(d-len)/d*k*.5/Math.min(a.deg,b.deg)**.6;a.vx+=x*f;a.vy+=y*f;b.vx-=x*f;b.vy-=y*f}
+ for(const a of N){a.vx*=.6;a.vy*=.6;if(!a.held){a.x+=a.vx;a.y+=a.vy}}};
+const prep=(N,E)=>{N.forEach((a,i)=>{a.deg=0;if(a.x==null){const r=9*Math.sqrt(i+1)*2.4,t=i*2.4;a.x=Math.cos(t)*r;a.y=Math.sin(t)*r}a.vx=a.vy=0});E.forEach(e=>{N[e.a].deg++;N[e.b].deg++});N.forEach(a=>{a.deg=a.deg||1;a.r=a.word?3.2:4+Math.sqrt(a.deg)*1.7})};
+function graph(cv,N,E,o={}){
+ const G=cv.getContext('2d');let W=0,H=0,D=1,z=1,ox=0,oy=0,al=o.still?0:.5,hov=null,sel=o.sel??null,only=null,raf=0,moved=0,auto=1,asp=1;const adj=N.map(()=>new Set());E.forEach(e=>{adj[e.a].add(e.b);adj[e.b].add(e.a)});prep(N,E);
+ const kick=()=>{if(!raf&&cv.isConnected)raf=requestAnimationFrame(frame)};
+ const fitAll=()=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;N.forEach(n=>{a=Math.min(a,n.x);c=Math.max(c,n.x);b=Math.min(b,n.y);d=Math.max(d,n.y)});const p=o.pad??46;z=Math.min((W-p*2)/(c-a||1),(H-p*2)/(d-b||1),o.max||2);ox=W/2-(a+c)/2*z;oy=H/2-(b+d)/2*z};
+ const size=()=>{const r=cv.getBoundingClientRect();if(!r.width)return;D=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*D;cv.height=H*D;if(auto)fitAll();kick()};
+ const dim=i=>{const f=hov??sel;if(f!=null)return i!==f&&!adj[f].has(i);return only!=null&&N[i].g!==only};
+ const paint=()=>{G.setTransform(D,0,0,D,0,0);G.clearRect(0,0,W,H);const f=hov??sel;
+  for(const e of E){const a=N[e.a],b=N[e.b],hot=f===e.a||f===e.b,off=f!=null?!hot:only!=null&&(a.g!==only&&b.g!==only);G.globalAlpha=off?.06:hot?.95:.34;G.strokeStyle=hot?N[f===e.a?e.b:e.a].c:'#cfd8e3';G.lineWidth=hot?1.8:1;G.beginPath();G.moveTo(a.x*z+ox,a.y*z+oy);G.lineTo(b.x*z+ox,b.y*z+oy);G.stroke()}
+  const s=Math.max(.75,Math.min(1.7,Math.sqrt(z)*1.05));N.forEach((n,i)=>{const x=n.x*z+ox,y=n.y*z+oy;G.globalAlpha=dim(i)?.16:1;G.fillStyle=n.c;G.beginPath();G.arc(x,y,n.r*s,0,7);G.fill();if(i===sel||i===hov){G.strokeStyle='#fff';G.lineWidth=2;G.stroke()}});
+  if(o.bare)return;
+  const dots0=N.map((n,i)=>n.word?null:[n.x*z+ox-n.r*s*.7,n.y*z+oy-n.r*s*.7,n.x*z+ox+n.r*s*.7,n.y*z+oy+n.r*s*.7,i]).filter(Boolean),used=[],fs=Math.max(12,Math.min(15,12*Math.sqrt(z)));G.textAlign='center';G.textBaseline='top';G.lineJoin='round';
+  const order=N.map((n,i)=>i).sort((a,b)=>(b===f)-(a===f)||(f!=null?adj[f].has(b)-adj[f].has(a):0)||N[b].deg-N[a].deg);
+  for(const i of order){const n=N[i],off=dim(i);if(off||n.word&&f==null&&z<1.15)continue;const x=n.x*z+ox,y=n.y*z+oy+n.r*s+3;if(x<-60||x>W+60||y<-20||y>H)continue;G.font=`${i===f?600:400} ${i===f?fs+2:fs}px "Segoe UI","Open Sans",sans-serif`;const w=G.measureText(n.t).width/2+3,xx=Math.max(w,Math.min(W-w,x)),bx=[xx-w,y-1,xx+w,y+fs+3];if(i!==f&&(f==null||!adj[f].has(i)?[...used,...dots0.filter(u=>u[4]!==i)]:used).some(u=>bx[0]<u[2]&&bx[2]>u[0]&&bx[1]<u[3]&&bx[3]>u[1]))continue;used.push(bx);G.globalAlpha=1;G.strokeStyle='#0d0f12';G.lineWidth=4;G.strokeText(n.t,xx,y);G.fillStyle=n.word?'#d6d6d6':'#fff';G.fillText(n.t,xx,y)}
+  G.globalAlpha=1};
+ const frame=()=>{raf=0;if(!cv.isConnected)return;if(al>.02){settle(N,E,al,asp);al*=.985;if(auto&&!ptr.size)fitAll();raf=requestAnimationFrame(frame)}paint()};
+ const hit=(x,y)=>{let b=null,bd=1e9;N.forEach((n,i)=>{const d=Math.hypot(n.x*z+ox-x,n.y*z+oy-y);if(d<Math.max(16,n.r*z+8)&&d<bd){bd=d;b=i}});return b};
+ const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]},zoomAt=(x,y,f)=>{const k=Math.max(.25,Math.min(5,z*f));ox=x-(x-ox)*k/z;oy=y-(y-oy)*k/z;z=k;auto=0;kick()};
+ const ptr=new Map();let grab=null,pinch=0;
+ if(!o.bare){
+ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));moved=0;if(ptr.size===1){grab=hit(...pos(e));if(grab!=null)N[grab].held=1}else{if(grab!=null){N[grab].held=0;grab=null}const[a,b]=[...ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);moved=9}};
+ cv.onpointermove=e=>{const p=pos(e),q=ptr.get(e.pointerId);if(!q){if(e.pointerType==='mouse'){const h=hit(...p);if(h!==hov){hov=h;cv.style.cursor=h!=null?'pointer':'grab';kick()}}return}
+  const dx=p[0]-q[0],dy=p[1]-q[1];moved+=Math.abs(dx)+Math.abs(dy);ptr.set(e.pointerId,p);if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,d/pinch);pinch=d;return}
+  if(moved<5)return;auto=0;if(grab!=null){N[grab].x=(p[0]-ox)/z;N[grab].y=(p[1]-oy)/z;if(!calm)al=Math.max(al,.25)}else{ox+=dx;oy+=dy}kick()};
+ const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);pinch=0;if(grab!=null)N[grab].held=0;if(e.type==='pointerup'&&moved<5)o.pick?.(grab);grab=null;if(e.pointerType!=='mouse')hov=null;kick()};cv.onpointerup=cv.onpointercancel=up;cv.onpointerleave=()=>{if(!ptr.size&&hov!=null){hov=null;kick()}};
+ cv.addEventListener('wheel',e=>{if(o.local&&!e.ctrlKey)return;e.preventDefault();zoomAt(...pos(e),Math.exp(-e.deltaY*.0015))},{passive:false});
+ }
+ {const r=cv.getBoundingClientRect();if(r.height)asp=Math.max(.7,Math.min(1.5,r.width/r.height))}for(let i=0,k=1;i<(o.warm??220);i++,k*=.985)settle(N,E,k,asp);if(calm)al=0;
+ const ro=new ResizeObserver(()=>cv.isConnected?size():ro.disconnect());ro.observe(cv);size();document.fonts?.ready.then(kick);
+ return {select:i=>{sel=i;kick()},only:g=>{only=g;kick()},zoom:f=>zoomAt(W/2,H/2,f),fit:()=>{auto=1;fitAll();kick()},show:i=>{auto=0;z=Math.max(z,1.1);ox=W/2-N[i].x*z;oy=H/2-N[i].y*z;kick()}};
+}
+const pull=(keep,words)=>{const {N,E,W}=NET(),ix=new Map(),n=[];N.forEach((a,i)=>{if(keep(a)){ix.set(i,n.length);n.push({t:a.t,l:a.l,c:a.c,g:a.l.g,o:i,x:a.sx,y:a.sy})}});
+ let e=E.filter(x=>ix.has(x.a)&&ix.has(x.b)).map(x=>({a:ix.get(x.a),b:ix.get(x.b)}));
+ if(words){e=[];W.forEach(w=>{const on=w.on.filter(i=>ix.has(i));if(on.length<2)return;const i=n.length;n.push({t:w.name,word:1,c:'#9aa7b4',w});on.forEach(j=>e.push({a:i,b:ix.get(j)}))})}return [n,e]};
+const links=i=>NET().N[i].near.map(e=>({i:e.a===i?e.b:e.a,why:e.why,w:e.w})).sort((a,b)=>!!b.why-!!a.why||b.w.length-a.w.length);
+const because=x=>[x.why,x.w.length?(x.why?'Shared: ':'')+x.w.slice(0,5).join(', '):''].filter(Boolean).map(esc).join('<br>');
+function map(id){
+ let p=S.mp??0,words=!!S.mw,gr,N,E,sel=null,only=null;
+ if(id)p=0;
+ main.innerHTML=`<div class="maphd"><h2>Map</h2><div class="set" id="mp" role="group" aria-label="Paper">${['Both papers','Paper 1','Paper 2'].map((t,i)=>`<button data-p="${i}">${t}</button>`).join('')}<button id="mw">Key words</button></div></div><div class="mapw"><div class="mapc"><canvas id="mapcv" role="img" aria-label="Map of linked lessons. The same links are listed next to it"></canvas><div class="mapz"><button data-z="1.35" aria-label="Zoom in">+</button><button data-z="0.74" aria-label="Zoom out">−</button><button data-z="0" aria-label="Fit the whole map">Fit</button></div></div><aside class="mapp" id="mapp" tabindex="-1"></aside></div>`;
+ const pan=$('#mapp');
+ const side=()=>{const G=GROUPS.filter(g=>N.some(n=>n.g===g)),pickr=`<label><span class="sub">Lesson</span><select id="ml"><option value="">Choose a lesson</option>${G.map(g=>`<optgroup label="${g}">${N.map((n,i)=>n.g===g?`<option value="${i}"${i===sel?' selected':''}>${esc(n.t)}</option>`:'').join('')}</optgroup>`).join('')}</select></label>`;
+  let h;if(sel==null){h=`<ul class="key">${G.map(g=>`<li><button data-g="${g}" aria-pressed="${g===only}"><i style="background:${GCOL[g]}"></i>${g}</button></li>`).join('')}</ul>`}
+  else if(N[sel].word){const w=N[sel].w;h=`<h3>${esc(w.name)}</h3><ul class="ml">${w.on.map(o=>N.findIndex(n=>n.o===o)).filter(i=>i>=0).map(i=>`<li><button data-i="${i}" style="--g:${N[i].c}"><b>${esc(N[i].t)}</b></button></li>`).join('')}</ul>`}
+  else{const n=N[sel];h=`<a class="tile pic mapt" style="--g:${COL[n.g]}" href="#${n.l.id}" data-l="${n.l.id}"><span class="ph"><img src="${IMGSRC(LEAD(n.l))}" alt=""></span><span class="cap"><small>${esc(n.g)}</small><b>${esc(n.t)}</b></span></a><div class="bar"><a class="btn go" href="#${n.l.id}">Open lesson</a><button id="mx">Clear</button></div><ul class="ml">${links(n.o).map(x=>[x,N.findIndex(m=>m.o===x.i)]).filter(([,i])=>i>=0).map(([x,i])=>`<li><button data-i="${i}" style="--g:${N[i].c}"><b>${esc(N[i].t)}</b><small>${because(x)}</small></button></li>`).join('')}</ul>`}
+  pan.innerHTML=pickr+h;pan.scrollTop=0;$('#ml').onchange=e=>pick(e.target.value===''?null:+e.target.value);const mx=$('#mx');if(mx)mx.onclick=()=>pick(null);
+  $$('[data-i]',pan).forEach(b=>b.onclick=()=>{pick(+b.dataset.i);pan.focus({preventScroll:true})});$$('[data-g]',pan).forEach(b=>b.onclick=()=>{only=only===b.dataset.g?null:b.dataset.g;gr.only(only);side()})};
+ const pick=i=>{sel=i;only=null;gr.only(null);gr.select(i);side()};
+ const draw=()=>{const cv=$('#mapcv'),c=cv.cloneNode();cv.replaceWith(c);[N,E]=pull(a=>!p||a.n===p,words);sel=null;only=null;const w=id?N.findIndex(n=>n.l?.id===id):-1;gr=graph(c,N,E,{pick,warm:words?140:220});if(w>=0){sel=w;gr.select(w)}id=null;side();$$('#mp [data-p]').forEach((b,i)=>b.setAttribute('aria-pressed',i===p));$('#mw').setAttribute('aria-pressed',words)};
+ $$('#mp [data-p]').forEach(b=>b.onclick=()=>{p=S.mp=+b.dataset.p;save();draw()});$('#mw').onclick=()=>{words=!words;S.mw=words;save();draw()};$$('.mapz button').forEach(b=>b.onclick=()=>+b.dataset.z?gr.zoom(+b.dataset.z):gr.fit());draw();
+}
+// the lesson page shows only its own links
+const linked=l=>{const i=L.indexOf(l),a=links(i).slice(0,8);return `<section class="blk near"><h3>Linked lessons</h3><div class="nearw"><canvas id="nearcv" aria-hidden="true"></canvas><ul class="ml">${a.map(x=>`<li><a href="#${L[x.i].id}" style="--g:${GCOL[L[x.i].g]}"><b>${esc(L[x.i].t)}</b><small>${because(x)}</small></a></li>`).join('')}</ul></div><div class="bar"><a class="btn" href="#map-${l.id}">See it on the map</a></div></section>`};
+const drawLinked=l=>{const i=L.indexOf(l),a=new Set([i,...links(i).slice(0,8).map(x=>x.i)]),[N,E]=pull(n=>a.has(n.i),false);graph($('#nearcv'),N,E,{sel:N.findIndex(n=>n.o===i),local:1,pad:60,max:1.5,pick:k=>{if(k!=null)location.hash=N[k].l.id}})};
 // ---------- search
 const IDX=L.flatMap(l=>[{l,t:l.t,x:'',j:-1},...l.b.flatMap((b,j)=>[{l,t:b.t,x:'',j},...b.h.flatMap(h=>h.T?h.T.slice(1).map(r=>({l,t:r[0],x:r.slice(1).filter(Boolean).join('. '),j})):[{l,t:'',x:h.replace(/^\+/,''),j}])])]).map(e=>({...e,s:(e.t+' '+e.x).toLowerCase().replace(/\*/g,'')}));
 const sb=$('#find'),sr=$('#found');let hit=null;
@@ -595,9 +741,10 @@ function dive(){
 
 
 // ---------- routes
-const PAGES={models,home,dive,practice,pictures,cards,exam,mock,words,fixes,credits},IN={models:'practice',pictures:'practice',fixes:'practice',mock:'exam',words:'exam',credits:'home'};
+const make=h=>{MAKE.use(()=>S.mk??={},save);if(!h)main.innerHTML=`<h2>Practice</h2>${PIV(PR,'make')}<div id="mkh"></div>`;MAKE.render(h?main:$('#mkh'),h)};
+const PAGES={make:()=>make(''),models,home,dive,practice,pictures,cards,learn,map,exam,mock,words,fixes,credits},IN={learn:'cards',make:'practice',models:'practice',pictures:'practice',fixes:'practice',mock:'exam',words:'exam',credits:'home'};
 let shown=null;
-const paintPage=()=>{leaveDive?.();clearInterval(liveT);clearInterval(mockT);const h=location.hash.slice(1)||'home',l=L.find(x=>x.id===h),mo=MODELS.find(x=>'model-'+x.id===h),on=l?'home':mo?'practice':IN[h]||(PAGES[h]?h:'home');$$('.nav a').forEach(a=>a.hash==='#'+on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));l?lesson(l):mo?model(mo):(PAGES[h]||home)();if(shown!==h)scrollTo(0,0);shown=h;if(!calm)drift();go2()};
+const paintPage=()=>{leaveDive?.();keys=null;clearInterval(liveT);clearInterval(mockT);const h=location.hash.slice(1)||'home',l=L.find(x=>x.id===h),mo=MODELS.find(x=>'model-'+x.id===h),mp=h.startsWith('map-'),mk=h.startsWith('make-'),on=l?'home':mo||mk?'practice':mp?'map':IN[h]||(PAGES[h]?h:'home');$$('.nav a').forEach(a=>a.hash==='#'+on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));l?lesson(l):mo?model(mo):mp?map(h.slice(4)):mk?make(h):(PAGES[h]||home)();if(shown!==h)scrollTo(0,0);shown=h;if(!calm)drift();go2()};
 const route=()=>{const h=location.hash.slice(1)||'home',deep=!!L.find(x=>x.id===h),was=L.find(x=>x.id===shown);from=was&&!deep?was.id:null;
  if(shown===null||calm||!document.startViewTransition||h==='dive'||shown==='dive'||document.hidden)return paintPage();
  document.documentElement.dataset.dir=deep&&!was?'in':was&&!deep?'out':'flat';
@@ -605,6 +752,15 @@ const route=()=>{const h=location.hash.slice(1)||'home',deep=!!L.find(x=>x.id===
 // the photo you press grows into the top of the lesson
 document.addEventListener('click',e=>{const a=e.target.closest('a.tile[data-l]');if(!a||calm)return;$$('.tile img').forEach(i=>i.style.viewTransitionName='');const i=$('.ph img:not(.off)',a),f=$('.ph img',a);if(i!==f){f.classList.remove('off');i.classList.add('off')}f.style.viewTransitionName='hero'},true);
 addEventListener('hashchange',route);let lc=cols();addEventListener('resize',()=>{const c=cols();if(c!==lc){lc=c;if(shown==='home'){from=null;home()}}});
-const wipe=$('#wipe');wipe.onclick=()=>{if(wipe.dataset.c){S={done:{},miss:{},text:{},dive:{best:{},miss:{},daily:{}},fc:{},mocks:[]};save();delete wipe.dataset.c;wipe.textContent='Reset my progress';paintPage()}else{wipe.dataset.c=1;wipe.textContent='Press again to delete everything';setTimeout(()=>{delete wipe.dataset.c;wipe.textContent='Reset my progress'},4000)}};
+const wipe=$('#wipe');wipe.onclick=()=>{if(wipe.dataset.c){S=BLANK();save();delete wipe.dataset.c;wipe.textContent='Reset my progress';paintPage()}else{wipe.dataset.c=1;wipe.textContent='Press again to delete everything';setTimeout(()=>{delete wipe.dataset.c;wipe.textContent='Reset my progress'},4000)}};
+// a copy of everything saved, to keep or to move to another browser
+$('#backup').onclick=()=>{const d=document.createElement('dialog');d.className='bk';d.innerHTML=`<h3>Back up</h3><textarea aria-label="Saved progress" spellcheck="false"></textarea><p aria-live="polite"></p><div class="bar"><button class="go" data-a="copy">Copy</button>${self===top?'<button data-a="file">Save as a file</button>':''}<button data-a="open">Open a file</button><button data-a="load">Restore</button><button data-a="shut">Close</button></div><input type="file" accept=".json,.txt" hidden>`;document.body.append(d);
+ const t=$('textarea',d),p=$('p',d),f=$('input',d);t.value=JSON.stringify(S);let sure=0;d.onclose=()=>d.remove();f.onchange=async()=>{if(f.files[0]){t.value=await f.files[0].text();p.textContent='Press Restore to use this copy.'}};t.oninput=()=>{sure=0;p.textContent=''};
+ const act={copy:async()=>{try{await navigator.clipboard.writeText(t.value);p.textContent='Copied.'}catch{t.select();p.textContent=document.execCommand('copy')?'Copied.':'Press Ctrl+C to copy.'}},
+  file:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.value],{type:'application/json'}));a.download='product-design-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)},open:()=>f.click(),shut:()=>d.close(),
+  load:()=>{let v;try{v=JSON.parse(t.value)}catch{}if(!v||typeof v!=='object'||!v.done||!v.text)return p.textContent='That isn’t a copy from this site.';if(!sure++)return p.textContent='This replaces what’s saved here. Press Restore again to go ahead.';S=fill(v);save();d.close();paintPage()}};
+ $$('button',d).forEach(b=>b.onclick=()=>act[b.dataset.a]());d.showModal();t.select()};
+addEventListener('pagehide',()=>{if(S.paper)save()});
+navigator.storage?.persist?.().catch(()=>{});state();
 light();route();
 }
