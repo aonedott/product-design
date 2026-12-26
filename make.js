@@ -62,7 +62,7 @@ mv('Close the mould',[[320,55],[320,160]],'Put the top half back on.','The **mou
 hd('Molten metal',200,60,'Metal poured',['Short pour. The cavity is not full, so part of the casting is missing.'],['Too much. Metal spilled over the top of the box.'],'Fill the mould. Stop when metal shows in the riser.','**Molten metal** is poured down the runner until it shows in the riser.',{w:'molten|pour'}),
 tp('Break the sand away',[[180,170],[460,170],[320,290]],'It has cooled. Get the casting out.','Once cool, the **sand is broken away**, so each mould is used once.',{w:'(break|broke|knock)\\w*',lab:'Hit'}),
 mv('Cut off the runner and riser',[[225,240],[420,240]],'Remove the two stalks of extra metal.','The **runner and riser are cut off**.',{a:1,w:'(cut|saw|remov|trim)\\w*( \\w+){0,4} (runner|riser|excess|extra)|(runner|riser)( \\w+){0,5} (cut|saw|remov|trim)'})
-],([b,a,s,fl,k,o,p,r,z,j,m,w,u],t)=>{const up='M240 215L246 192H288L292 170H348L352 192H394L400 215z',dn='M240 215L246 238H288L292 262H348L352 238H394L400 215z',body='M240 215L246 192H288L292 170H348L352 192H394L400 215L394 238H352L348 262H292L288 238H246z',full='M240 215L246 192H256V110H276V192H288L292 170H348L352 192H364V110H384V192H394L400 215L394 238H352L348 262H292L288 238H246z',low=78*S(w,.7,1),gone=1-c(w)*1.1;
+],([b,a,s,fl,k,o,p,r,z,j,m,w,u],t)=>{const up='M240 215L246 192H288L292 170H348L352 192H394L400 215z',dn='M240 215L246 238H288L292 262H348L352 238H394L400 215z',body='M240 215L246 192H288L292 170H348L352 192H394L400 215L394 238H352L348 262H292L288 238H246z',full='M240 215L246 192H256V110H276V192H288L292 170H348L352 192H364V110H384V192H394L400 215L394 238H352L348 262H292L288 238H246z',low=57*S(w,.7,1),gone=1-c(w)*1.1;
  const box=(y,h)=>R(112,y,14,h,WH)+R(514,y,14,h,WH)+R(94,y+h/2-9,18,18,DK)+R(528,y+h/2-9,18,18,DK),cut='#5a3f1c';
  // the drag is packed upside down on the board, then turned over about its long edge
  const fy=l(-1,1,S(fl,0,1)),flip=q=>G(`translate(0 ${f(267.5-Math.sin(c(fl)*Math.PI)*50)}) scale(1 ${f(Math.abs(fy)<.06?.06:fy)}) translate(0 -267.5)`,q);
@@ -71,7 +71,7 @@ mv('Cut off the runner and riser',[[225,240],[420,240]],'Remove the two stalks o
  +(k?at(0,cy,D(k,RAW(126,110,388,105,SA)+(o>0?P(up,VOID,cut,3):'')+(r?RAW(256,110,20,82,VOID,`opacity="${f(c(r))}"`):'')+(z?RAW(364,110,20,82,VOID,`opacity="${f(c(z))}"`):'')+box(110,105),0,-60)):'')
  +(k&&p<1?O(1-S(p,.86,1),at(px,py,D(k,P(up,WD,'#5b3413',2),0,-60)+(p>0?P(dn,WD,'#5b3413',2):'')+(o>0?N(244,215,396,215,'#5b341388',2):''))):''))
  +(m>0?at(0,low,clip('mk1',u>0?body+(u<.25?'M256 110H276V194H256z':'')+(u<.86?'M364 110H384V194H364z':''):full,RAW(200,m>=.999&&w>0?100:l(264,108,m),240,200,w>.1?ST:HO))+(w>.1?P(u>0?body:full,'none','#0a141b',1.6,'stroke-opacity=".5"'):aura(320,l(250,205,m),150,.55*c(m)*gone))):'')+(m>1.02&&!w?P('M250 108q-50 0 -80 6M390 108q60 0 90 6','none',hot,8):'')+
- (m>0&&m<.999||m>1.001?pour(266,74,112,9,t)+ladle(240,62,24):j>=1&&!m?ladle(200,62,0):'')+(m>0&&!w?steam(250,106,140,t,'#fff',.2):'')+(w>0&&w<1?steam(140,300,360,t*2,'#c69c5b',.5,14):'')+(u>0&&u<1?R(l(225,400,u)-60,232,90,14,ST)+P(`M${l(225,400,u)-60} 246`+rep(9,()=>'l5 5l5 -5'),'none','#cfd8de',2)+R(l(225,400,u)-92,226,34,26,'#e5484d','rx="4"'):'')});
+ (m>0&&m<.999||m>1.001?pour(266,74,112,9,t)+ladle(240,62,24):j>=1&&!m?ladle(200,62,0):'')+(m>0&&!w?steam(250,106,140,t,'#fff',.2):'')+(w>0&&w<1?steam(140,300,360,t*2,'#c69c5b',.5,14):'')+(u>0&&u<1?R(l(225,400,u)-60,226,90,14,ST)+P(`M${l(225,400,u)-60} 240`+rep(9,()=>'l5 5l5 -5'),'none','#cfd8de',2)+R(l(225,400,u)-92,220,34,26,'#e5484d','rx="4"'):'')});
 add('diecast','Die casting',0,'metal-forming','diecast','an aluminium alloy part',['Green sand','Wax pattern'],[
 mv('Close the die',[[520,170],[430,170]],'Bring the two halves of the reusable steel mould together.','The two halves of a tool steel **die** are closed.',{w:'\\bdies?\\b'}),
 hd('Ladle',160,150,'Metal ladled in',['Not enough metal for a full shot.'],['Too much metal. It overflowed the chamber.'],'Put one measured shot of molten aluminium in the cold chamber.','Molten aluminium is **ladled** into the cold chamber for each shot.',{w:'ladl'}),
@@ -388,14 +388,165 @@ mv('Fold the net',[[500,280],[470,190],[430,130]],'Fold along the creases.','The
 ],([b,r,e,k,p,n],t)=>{const y=n>0?-20:l(0,94,p),cut=p>=.98,a=c(n)*86;return R(90,300,460,46,ST)+(k?D(k,cut&&n>0?R(270,284,100,9,'#d8b98a')+at(270,293,R(-80,-9,80,9,'#d8b98a'),a)+at(370,293,R(0,-9,80,9,'#d8b98a'),-a):R(130,290,380,10,'#d8b98a')+(cut?rep(2,i=>R([188,448][i],288,5,13,VOID)):''),0,30):'')+at(0,y,R(130,96,380,50,WD)+R(250,40,140,56,DK)+(b?D(b,P('M184 146h10v50l-5 10l-5 -10zM446 146h10v50l-5 10l-5 -10z',SV)):'')+(r?D(r,P('M266 146h10v44a5 5 0 0 1 -10 0zM366 146h10v44a5 5 0 0 1 -10 0z',CU)):'')+(e?D(e,[204,284,384].map(x=>R(x,146,x===204?52:x===284?72:52,p>.9&&n<=0?54:48,'#5bbf6a')).join('')):''))});
 // ---------- what each word means, shown when the wrong one is picked
 const W={'Trim to size':'Cutting off the rough edges once the glue has set.','Cool and release':'The sheet sets, then comes off the mould.','Rollers':'They hold up a soft shape as it leaves the die.','Trim the edges':'Cutting off the rough fibres after curing.','Solder':'A tin based filler that melts at a low temperature.','CAD drawing':'The file that tells the machine where to go.','Power and speed':'Settings that decide how deep the beam cuts.','Plywood':'Thin layers of wood glued with the grain crossed.','Focus the beam':'Setting the height so the beam is at its finest on the surface.','Engrave':'Burning a mark into the surface without going through.','Cut':'Going all the way through the outline.','Drag':'The bottom half of a sand casting box.','Cope':'The top half of a sand casting box.','Pattern':'A copy of the part that leaves its shape in sand.','Green sand':'Damp sand that holds its shape around a pattern.','Runner':'The channel molten metal is poured down.','Riser':'The channel metal rises up, to show the mould is full.','Remove the pattern':'Leaves the empty cavity in the sand.','Molten metal':'Fills the mould once the cavity is ready.','Break the sand away':'Frees the casting once it is solid.','Turn it over':'Puts the flat face of the pattern on top, ready for the second box.','Lift off the cope':'Opens the mould so the pattern can come out.','Cut off the runner and riser':'Tidies the casting at the very end.','Wax pattern':'A wax copy of the part, used in investment casting.','Ejector pins':'Push a finished part out of a mould or die.','Close the die':'Shuts the reusable steel mould.','Ladle':'Puts one shot of molten metal in the chamber.','Inject at high pressure':'Forces metal into the die.','Cool':'Lets the material go solid.','Trim the flash':'Cuts off thin waste at the join line.','Ceramic slurry':'Liquid that dries to a shell around the wax.','Melt the wax out':'Leaves a hollow shell.','Break off the shell':'Frees the part once the metal is solid.','Heat the billet':'Makes the block of metal soft enough to shape.','Lower die':'Where the hot billet sits.','Upper die':'Drops onto the hot billet to shape it.','Heat treat':'Improves the part after it is shaped.','Roller tool':'Presses spinning metal over a former.','Die':'A shaped tool that gives material its form.','Sheet metal':'The flat material that is pressed.','Blank holder':'Grips the edge of a sheet so it does not wrinkle.','Punch':'The top tool that pushes sheet into a die.','Trim the waste':'Cuts off extra sheet after forming.','Former':'A shape that material is bent or pressed over.','Metal disc':'The flat blank used in spinning.','Tailstock':'Supports the far end of work on a lathe.','Spin the lathe':'Turns the former and disc together.','Blank':'The flat disc before it is drawn.','Cupping':'The first, shallow press.','Deep drawing':'Pressing deeper than the part is wide.','Trim the rim':'Neatens the edge at the end.','Billet':'A solid block of metal, used in forging.','Clean the joint':'Removes dirt and oxide before joining.','Earth clamp':'Completes the welding circuit.','Inert gas':'Shields a weld from the air.','Wire electrode':'Melts to fill the joint in MIG welding.','Tungsten electrode':'Makes the arc in TIG welding and does not melt.','Capillary action':'Pulls melted filler into a narrow gap.','Argon gas':'The inert gas that shields the weld.','Filler rod':'Extra metal fed in by hand.','Flux':'Stops oxide forming and helps metal flow and bond.','Overlap the sheets':'Sets up the two pieces to be joined.','Copper electrodes':'Squeeze the sheets and carry the current.','Current':'The electricity that does the work.','Hold while it cools':'Keeps the pressure on until the spot is solid.','Heat the joint':'Gets the metal hot enough to melt the filler.','Brass filler rod':'Melts and flows into the joint.','Clean off the flux':'Removes leftovers that could corrode.','Drill':'Makes the hole.','Pop rivet':'A fixing that only needs access from one side.','Rivet gun':'Grips and pulls the pin.','Pull the pin':'Expands the tail so it grips.','Solder':'A low melting filler metal.','Three jaw chuck':'Grips round or hexagonal bar on a lathe.','Spindle speed':'How fast the work turns.','Cutting tool':'Removes metal from the spinning work.','Milling cutter':'A spinning tool with several cutting edges.','Vacuum bed':'Holds sheets flat on a CNC router.','Clamp the work':'Stops the work moving.','Spin the cutter':'In milling, the tool turns and the work does not.','Table feed':'Moves the work past the cutter.','Straight grained wood':'Bends without splitting.','Steam':'Softens the lignin in wood.','Clamps':'Hold the wood on the former.','Leave to dry':'Lets the wood keep its shape.','Veneers':'Thin layers of wood.','PVA':'A glue for wood, paper and card.','Wax or tape':'Stops the work sticking to the mould.','Glue':'Bonds the pieces together.','Press in the former':'Squeezes the layers into a curve.','Leave to set':'Gives the glue time to go hard.','Dowels':'Wooden pegs used in a different joint.','One part mould':'The single shape used with a vacuum bag.','Glued laminates':'The layers to be shaped.','Polythene bag':'Seals the work so the air can be removed.','Vacuum pump':'Removes the air from the bag.','Female former':'The hollow half of a two part former.','Marking gauge':'Scribes lines parallel to an edge.','Mortise':'The slot.','Tenon':'The tongue.','Slide together':'Joins the two pieces.','Mould':'The shape the soft polymer takes.','Thermoplastic sheet':'Softens when heated, so it can be formed.','Clamp':'Holds the sheet and seals the edges.','Heater':'Softens the sheet.','Raise the mould':'Pushes the mould up into the soft sheet.','Remove the air':'Lets atmospheric pressure push the sheet down.','Trim':'Cuts off the waste at the end.','Parison':'A soft hollow tube of polymer, used in blow moulding.','Granules':'Small pellets of raw polymer.','Close the mould':'Shuts the two halves.','Heaters and screw':'Melt the polymer and carry it along.','Ram':'Forces melted polymer into the mould.','Gel coat':'The coloured outer layer of a GRP part.','Close the split mould':'Traps the parison.','Blow in air':'Inflates the tube against the mould.','Polymer powder':'The raw material for rotational moulding.','Oven':'Melts the powder.','Rotate on two axes':'Spreads the melt evenly round the inside.','Open the mould':'Lets the finished part out.','Heaters':'Melt the polymer in the barrel.','Screw':'Turns to push polymer along the barrel.','Water cooling':'Sets the shape after the die.','Cut to length':'Slices the continuous product.','Charge':'A measured lump of thermoset.','Acrylic sheet':'The thermoplastic being bent.','Strip heater':'Heats one narrow line.','Bend on a jig':'Sets the angle.','Mould release':'Stops a part sticking to its mould.','Thermoset charge':'A measured lump of polymer that sets for good.','Heat the mould':'Lets the charge flow and cure.','Cross-links':'Bonds between chains that make a thermoset permanent.','Release agent':'Stops the part sticking to the mould.','Glass fibre matting':'The reinforcement in GRP.','Resin and hardener':'The liquid that soaks the fibres and sets.','Roller':'Pushes out air bubbles.','Cure':'Lets the resin go hard.','Caustic clean':'Removes grease.','Rinse':'Washes off the last chemical.','Pickle in acid':'Removes rust and scale.','Dry':'Removes water before the hot metal.','Molten zinc':'The coating itself.','Cool and inspect':'The last check.','Electrolyte':'The liquid that carries ions.','Dye':'Colours an anodised surface.','Cathode':'The negative electrode.','Anode':'The positive electrode.','Acid electrolyte':'The liquid used in anodising.','Degrease':'Cleans the metal so the coat sticks.','Earth the part':'Lets charged powder be attracted to it.','Charged powder':'Sticks to the part by static.','Bake':'Melts the powder into a coat.','Cellulose paint':'A fast drying solvent paint.','Heat the metal':'Makes the powder melt on contact.','Fluidised powder':'Powder kept moving by air.','Dip':'Puts the hot metal in the powder.','Lift and cool':'Lets the coat go solid.','Static charge':'Used in powder coating, not dip coating.','Paper or fabric':'What the design is printed on.','Mesh and stencil':'Lets ink through only where the design is open.','Ink':'The colour.','Squeegee':'Pushes ink through a mesh.','Lift the screen':'Shows the print.','Blanket cylinder':'The rubber roller in offset lithography.','Anilox roller':'Carries ink in flexography.','Plate':'Holds the image.','Water':'Keeps ink off the blank areas.','Oil ink':'Sticks only to the image area.','Blanket':'The rubber cylinder that carries the image to the paper.','Run the paper':'Picks up the print.','Card':'The material being cut.','Steel blades':'Cut right through the card.','Creasing rules':'Crush fibres so the card folds cleanly.','Ejection rubbers':'Push the card off the blades.','Press the die':'Does the cutting and creasing.','Fold the net':'Turns the flat shape into a box.','Laser beam':'Cuts without a die, but cannot crease.'};
+// what each part or tool does, shown under the method. "step it is used in|name|job"
+const PARTS={sandcast:`1|Pattern|Copy of the part. It leaves its shape in the sand.
+2|Drag|Bottom box. It holds the lower half of the sand.
+3|Green sand|Damp sand that packs firm and stands up to molten metal.
+5|Cope|Top box. It holds the upper half of the sand.
+8|Runner|Channel that lets the metal in.
+9|Riser|Channel that lets air out and shows when the mould is full.
+11|Ladle|Carries and pours the molten metal.`,
+diecast:`1|Steel die|Two halves with the shape cut into them. It is used again and again.
+2|Shot chamber|Holds the right amount of molten metal for one part.
+3|Ram|Forces the metal into the die at high pressure.
+5|Ejector pins|Push the part off the die once it is solid.
+6|Flash|Thin waste that squeezes out where the halves meet.`,
+investment:`1|Wax pattern|Exact copy of the part. A new one is needed every time.
+2|Ceramic shell|Sets hard round the wax and copies every detail.
+3|Heat|Melts the wax so it drains out and leaves a hollow.
+4|Molten metal|Fills the hollow the wax left.`,
+dropforge:`1|Billet|Block of hot metal that becomes the part.
+2|Lower die|Has half the shape. It stays still.
+3|Upper die|Has the other half. It hits the billet so the metal fills both.
+4|Flash|Extra metal that squeezes out, so you know the dies are full.
+5|Heat treatment|Brings back toughness after shaping.`,
+pressform:`1|Die|Hollow bottom tool. It sets the outside shape.
+2|Sheet metal|Flat material that gets pressed.
+3|Blank holder|Presses on the edge of the sheet so it doesn't wrinkle.
+4|Punch|Top tool. It pushes the sheet into the die.`,
+spinning:`0|Headstock|Holds the motor that turns the lathe.
+1|Former|Solid shape the metal is pressed onto. It sets the inside of the pan.
+2|Metal disc|Flat sheet that becomes the pan.
+3|Tailstock|Pushes the pressure pad against the disc so it can't slip.
+5|Roller tool|Presses the spinning metal down onto the former.`,
+deepdraw:`0|Die|Ring with a hole that sets the outside of the can.
+1|Blank|Flat disc that becomes the can.
+2|Blank holder|Presses the edge of the sheet so it doesn't wrinkle.
+3|Punch|Pushes the blank through the die. Its rounded corners stop the metal tearing.`,
+mig:`2|Earth clamp|Completes the circuit so the arc can form.
+3|Inert gas|Keeps air off the hot metal so it doesn't oxidise.
+4|Wire electrode|Makes the arc and melts to fill the joint.
+4|Torch|Feeds the wire and the gas to the joint.`,
+tig:`2|Argon|Keeps air off the hot metal so it doesn't oxidise.
+3|Tungsten electrode|Makes the arc. It doesn't melt.
+4|Filler rod|Adds metal to the joint. It is fed in by hand.`,
+spot:`2|Copper electrodes|Squeeze the sheets and carry the current to one spot.
+3|Current|Heats the spot until the sheets melt together.
+4|Pressure|Keeps the sheets tight while the spot goes solid.`,
+braze:`2|Flux|Stops oxide forming and helps the brass flow.
+3|Torch|Heats the joint, but not enough to melt the parts.
+4|Brass rod|Melts and is drawn into the gap to join the parts.`,
+solder:`2|Flux|Stops oxide forming and helps the solder flow.
+3|Soldering iron|Heats the parts so the solder melts onto them.
+4|Solder|Melts at a low temperature and makes the joint.`,
+rivet:`1|Drill|Makes the hole for the rivet.
+2|Rivet body|Fills the hole and holds the sheets together.
+3|Rivet gun|Grips the pin and pulls it.
+4|Pin|Pulls back into the tail so it spreads, then snaps off.`,
+turning:`0|Headstock|Holds the motor that turns the work.
+1|Three jaw chuck|Grips round or hexagonal bar in the centre.
+2|Tailstock|Holds up the far end so long work doesn't bend.
+4|Cutting tool|Stays still while the work turns, and shaves metal off.`,
+milling:`1|Vice|Stops the work moving while it is cut.
+2|Milling cutter|Spins and cuts metal away.
+4|Table|Moves the work past the cutter.`,
+laser:`1|CAD file|Tells the machine where to cut and where to engrave.
+2|Power and speed|Decide how deep the beam burns.
+4|Lens|Focuses the beam to a tiny spot on the surface.
+5|Extraction|Takes the smoke and fumes away.`,
+steambend:`2|Steam box|Heats and dampens the wood so its lignin softens.
+3|Former|Sets the curve.
+4|Clamps|Hold the wood on the former while it dries.`,
+laminate:`1|Wax or tape|Stops glue sticking to the former.
+2|Veneers|Thin layers that bend easily one at a time.
+3|Glue|Locks the layers together so they can't slide back flat.
+4|Former|Two halves that press the layers into the curve.`,
+vacbag:`1|One part mould|Sets the curve.
+3|Polythene bag|Seals the work in so the air can be taken out.
+4|Pump|Removes the air, so the atmosphere presses the layers down.`,
+mortise:`1|Marking gauge|Scratches lines the same distance from an edge.
+2|Mortise|Slot the tongue fits into.
+3|Tenon|Tongue that fills the slot.
+4|Glue|Locks the joint.`,
+vacuum:`1|Mould|Sets the shape. Its sloping sides help the part come off.
+3|Clamp|Holds the sheet and makes an airtight seal.
+4|Heater|Softens the sheet.
+5|Platen|Lifts the mould into the soft sheet.
+6|Vacuum pump|Removes the air, so the atmosphere pushes the sheet down.`,
+injection:`1|Mould|Two steel halves with the shape between them.
+2|Hopper|Feeds in the granules.
+3|Screw|Carries the granules past the heaters and mixes them.
+3|Heaters|Melt the polymer.
+4|Ram|Forces the melt into the mould.
+6|Ejector pins|Push the part out.`,
+blow:`1|Parison|Soft tube that gets blown up into the bottle.
+2|Split mould|Opens in two. It pinches the tube shut and sets the shape.
+3|Compressed air|Pushes the tube out against the mould.`,
+rotational:`1|Powder|Melts to make the wall of the part.
+2|Hollow mould|Sets the outside shape.
+3|Oven|Heats the mould so the powder melts.
+4|Two axes|Turning both ways spreads the melt evenly.`,
+extrusion:`1|Hopper|Feeds in the granules.
+2|Archimedean screw|Pushes the polymer along the barrel.
+3|Heaters|Melt the polymer as it moves.
+4|Die|Hole that gives the length its shape.
+5|Rollers|Hold up the soft length and pull it along.
+6|Water|Cools it so it keeps its shape.`,
+linebend:`1|Acrylic sheet|Thermoplastic, so it softens when heated.
+2|Strip heater|Heats one narrow line, so only that line bends.
+3|Jig|Holds the sheet at the right angle.`,
+compression:`1|Heated mould|Two halves that shape the material and set it.
+2|Charge|Measured lump of thermoset, enough to fill the mould.
+3|Press|Squeezes the charge into every corner.
+4|Cross-links|Bonds that lock the shape for good.`,
+layup:`1|Release agent|Stops the part sticking to the mould.
+2|Gel coat|Smooth, coloured outer surface.
+3|Glass fibre|Gives strength.
+4|Resin|Soaks the fibres, sets hard and holds them together.
+5|Roller|Pushes out air bubbles, which would leave weak spots.`,
+galvanise:`1|Caustic bath|Takes off grease.
+2|Rinse|Stops one bath getting into the next.
+3|Acid bath|Takes off rust and scale.
+5|Flux|Helps the zinc bond to the steel.
+7|Molten zinc|Coats the steel so air and water can't reach it.`,
+electroplate:`1|Cathode|The part. Metal ions are drawn to it.
+2|Anode|The coating metal. It dissolves to top up the ions.
+3|Electrolyte|Liquid that carries the metal ions.
+4|Current|Drives the ions onto the part.`,
+anodise:`1|Anode|The aluminium part. Oxygen forms on it.
+2|Cathode|Completes the circuit.
+3|Acid electrolyte|Carries the current through the tank.
+4|Oxide layer|Hard coat that grows on the aluminium.
+5|Dye|Soaks into the oxide layer and colours it.`,
+powdercoat:`2|Earth|Makes the charged powder jump to the part.
+3|Spray gun|Charges the powder and sprays it.
+4|Oven|Melts the powder into one smooth coat.`,
+dipcoat:`1|Heat|Lets the metal melt the powder that touches it.
+2|Air|Makes the powder flow like a liquid, so it reaches everywhere.
+3|Polymer powder|Melts into a thick, grippy coat.`,
+screen:`2|Mesh|Holds the stencil and lets ink through.
+2|Stencil|Blocks ink where the design is blank.
+4|Squeegee|Pushes ink through the open mesh.`,
+litho:`1|Plate|Holds the image.
+2|Water|Keeps ink off the blank areas.
+3|Oil based ink|Sticks to the image, because oil and water repel.
+4|Blanket|Rubber cylinder that passes the image to the paper.
+5|Impression cylinder|Presses the paper against the blanket.`,
+diecut:`1|Steel blades|Cut the outline.
+2|Creasing rules|Crush the fold lines without cutting them.
+3|Ejection rubbers|Push the card off the blades.
+4|Guides|Line up every sheet the same way.
+5|Press|Pushes the die through the card.`};
+// the photo behind each drawing: the machine or place the process really happens in
+const BACK={sandcast:'sandcast',diecast:'diecast',investment:'sandcast',dropforge:'forgehammer',pressform:'pressform',spinning:'schoollathe',deepdraw:'deeppress',mig:'mig',tig:'tig',spot:'spot',braze:'brazing',solder:'solderbench',rivet:'assembly',turning:'schoollathe',milling:'milling',laser:'laser',steambend:'steambend',laminate:'lamination',vacbag:'cncrouter',mortise:'woodturning',vacuum:'vacuum',injection:'moulders',blow:'blow',rotational:'rotational',extrusion:'extrusion',linebend:'assembly',compression:'compression',layup:'grp',galvanise:'galv',electroplate:'galv',anodise:'galv',powdercoat:'powder',dipcoat:'powder',screen:'screenprint',litho:'offset',diecut:'offset'};
 // ---------- styles (tiles, buttons and tabs come from the site)
 const CSS=`.mkj{display:grid;gap:12px 20px;grid-template:"h h" auto "q t" auto "g t" auto "g s" 1fr/minmax(0,max(560px,calc((100vh - 300px)*1.6))) minmax(320px,1fr)}
 .mkh{grid-area:h;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}.mkh h2{font-size:34px;font-weight:300;flex:1 1 240px}.mkseg{display:flex}.mkseg button{background:#ffffff1f}.mkseg button[aria-pressed=true]{background:var(--acc)}
 .mkq{grid-area:q;min-height:92px;padding:12px 16px;background:var(--panel);box-shadow:var(--z8);border-left:4px solid var(--acc)}.mkq p{margin:0;max-width:none}.mkq .d{font-size:20px;line-height:1.3}.mkq .f{margin-top:4px;color:var(--soft)}.mkq.mkbad{border-color:var(--red)}.mkq.mkbad .f{color:var(--red)}.mkq.mkok{border-color:var(--ok)}.mkq.mkok .f{color:var(--ok)}
-.mkg{grid-area:g;position:relative;box-shadow:var(--z8);background:#171c20;overflow:hidden;width:100%;aspect-ratio:16/10}.mkbg{position:absolute;inset:-14px;background:radial-gradient(ellipse at 50% 8%,#ffe2b02e,#0000 55%),linear-gradient(#0c1a22a8,#0c1a22d9),url(img/workshop.jpg) center 30%/cover;filter:blur(5px)}.mkp{animation:mkp 1s linear infinite}@keyframes mkp{from{transform:scale(1);opacity:.9}to{transform:scale(1.75);opacity:0}}.mkz{animation:mkz 1.1s ease-in-out infinite alternate}@keyframes mkz{from{opacity:1}to{opacity:.35}}.mkp,.mkz{transform-box:fill-box;transform-origin:center}.mkj .btn,.mkhub .btn{color:#fff;text-decoration:none}.mkg svg{outline:0;position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;outline-offset:-3px}.kb .mkg svg:focus{outline:2px solid #fff}.mkg.arm svg{touch-action:none;cursor:pointer}.mkg.shake{animation:mksh .3s}@keyframes mksh{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.mkg{grid-area:g;position:relative;box-shadow:var(--z8);background:#171c20;overflow:hidden;width:100%;aspect-ratio:16/10}.mkbg{position:absolute;inset:-14px;background:radial-gradient(ellipse at 50% 8%,#ffe2b02e,#0000 55%),linear-gradient(#0c1a22a8,#0c1a22d9),var(--bk) center/cover;filter:blur(3px)}.mk3{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}.mkg.d3 .bn{display:none}.mkh button[data-a=d][aria-pressed=true]{background:var(--acc)}.mkp{animation:mkp 1s linear infinite}@keyframes mkp{from{transform:scale(1);opacity:.9}to{transform:scale(1.75);opacity:0}}.mkz{animation:mkz 1.1s ease-in-out infinite alternate}@keyframes mkz{from{opacity:1}to{opacity:.35}}.mkp,.mkz{transform-box:fill-box;transform-origin:center}.mkj .btn,.mkhub .btn{color:#fff;text-decoration:none}.mkg svg{outline:0;position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;outline-offset:-3px}.kb .mkg svg:focus{outline:2px solid #fff}.mkg.arm svg{touch-action:none;cursor:pointer}.mkg.shake{animation:mksh .3s}@keyframes mksh{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 .mkt{grid-area:t;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}.mkt button{background:var(--p2);box-shadow:var(--z2);touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 16px}.mkt button[aria-pressed=true]{background:var(--acc)}.mkt button.no{animation:mksh .3s;border-color:var(--red)}
 .mkdrag{position:fixed;z-index:60;left:0;top:0;pointer-events:none;background:var(--acc);color:#fff;padding:9px 18px;box-shadow:var(--z32);font-size:15px}
-.mks{grid-area:s;background:var(--panel);box-shadow:var(--z8);padding:16px 18px;align-self:start}.mks h3{font-size:20px;font-weight:400;margin-bottom:10px}.mks ol{margin:0;padding-left:22px}.mks li{margin-bottom:8px;animation:mkin .25s var(--in)}@keyframes mkin{from{transform:translateX(-16px);opacity:0}}.mks li::marker{color:var(--soft)}.mks .left{color:var(--soft);margin:8px 0 0}
+.mks{grid-area:s;background:var(--panel);box-shadow:var(--z8);padding:16px 18px;align-self:start}.mkn{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.mkn[hidden]{display:none}.mkn dl{margin:0}.mkn dt{font-weight:600;margin-top:8px}.mkn dd{margin:0;color:var(--soft)}.mks h3{font-size:20px;font-weight:400;margin-bottom:10px}.mks ol{margin:0;padding-left:22px}.mks li{margin-bottom:8px;animation:mkin .25s var(--in)}@keyframes mkin{from{transform:translateX(-16px);opacity:0}}.mks li::marker{color:var(--soft)}.mks .left{color:var(--soft);margin:8px 0 0}
 .mkadd{margin:0 0 0 4px;padding:0 6px;white-space:nowrap}
 .mkj.fin{grid-template:"h" auto "q" 1fr/minmax(0,1fr)}.mkr{grid-area:q;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--panel);box-shadow:var(--z8);align-self:start}.mkr>div{padding:22px 24px}.mkr>.im{position:relative;min-height:300px;padding:0;background:#171c20}.im img,.im svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mkr h3{font-size:46px;font-weight:300}.mkr .big{font-size:20px;margin:4px 0 16px}.mkr h4{font-size:15px;font-weight:600;margin:0 0 6px}.mkr .bar{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
 .mkw{grid-column:1/-1;border-top:1px solid var(--line)}.mkw label{display:block;font-size:20px;font-weight:350;margin-bottom:10px}.mkw .q{font-size:20px;font-weight:350;margin:0 0 12px;max-width:none}.mkw ol{list-style:none;margin:0;padding:0;max-width:900px}.mkw ol.in li{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:start;margin:0 0 6px}.mkw ol.in span{font-size:20px;font-weight:300;line-height:42px;color:var(--soft)}.mkw textarea{display:block;width:100%;min-height:42px;height:42px;padding:9px 12px;resize:none;overflow:hidden;line-height:1.4;font-size:15px}
@@ -418,6 +569,8 @@ const css=()=>{if(!document.getElementById('mkcss')){const s=document.createElem
 // short made-up workshop sounds, only once Sound is switched on
 let ac;const tone=(f0,d=.12,ty='sine',g=.1,to=f0,w=0)=>{if(!V().snd)return;try{ac??=new AudioContext();ac.resume();const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+w;o.type=ty;o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),n+d);a.gain.setValueAtTime(g,n);a.gain.exponentialRampToValueAtTime(.0008,n+d);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+d)}catch{}};
 const SFX={put:()=>tone(190,.13,'triangle',.22,85),hit:()=>{tone(130,.16,'square',.12,45);tone(1650,.28,'triangle',.05,1500)},ok:()=>{tone(523,.12,'sine',.1);tone(784,.2,'sine',.1,784,.09)},perfect:()=>[659,880,1175].forEach((q,i)=>tone(q,.22,'sine',.1,q,i*.08)),bad:()=>tone(170,.3,'sawtooth',.08,75)};
+// the 3D view is a separate file, fetched the first time it is switched on
+let got3;const load3=()=>window.MAKE3D?Promise.resolve(window.MAKE3D):got3??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=new URL('make3d.js',document.baseURI);s.onload=()=>window.MAKE3D?ok(window.MAKE3D):no();s.onerror=()=>{got3=null;no()};document.head.append(s)});
 let nth=0;const pic=j=>{const k='-p'+(++nth);return j.img?`<img src="img/${j.img}.jpg" alt="${esc(j.n)}" loading="lazy">`:`<svg viewBox="0 0 640 400" role="img" aria-label="${esc(j.n)}">${defs}${wall}${j.draw(j.steps.map((s,i)=>i===j.steps.length-1&&!j.end?.7:1),.3).replace(/id="(mk\w)"/g,`id="$1${k}"`).replace(/url\(#(mk[\da-f])\)/g,`url(#$1${k})`)}</svg>`};
 const hub=host=>{css();host.innerHTML=`<div class="mkhub"><div class="bar" style="margin:0 0 22px"><a class="btn go" href="#make-orders">Work orders</a><a class="btn" href="#make-${T[Math.random()*T.length|0].id}">Random job</a></div>${GROUPS.map((g,i)=>`<section><h3>${g}</h3><div class="mgrid">${T.filter(j=>j.g===i).map(j=>{const s=V()[j.id]||{},b=s.g?'Perfect':s.m!=null?'Memory '+pc(s.m):s.h!=null?'Helped '+pc(s.h):'';return `<a class="tile md" href="#make-${j.id}"><span class="ph">${pic(j)}</span><span class="cap"><b>${esc(j.n)}</b></span>${b?`<span class="n" style="--g:${s.g?'#ffb900;color:#000':s.m>=.85?'#107c10':'#0078d7'}">${b}</span>`:''}</a>`}).join('')}</div></section>`).join('')}</div>`};
 // real AQA mark schemes for "describe the stages" questions that the steps were checked against
@@ -453,25 +606,29 @@ const marks=(j,txt)=>{const steps=j.steps,T_=txt.map(x=>x.toLowerCase().replace(
  return steps.map((s,i)=>{if(pick[i]>=0)return {s:'ok',r:pick[i],d:deep(pick[i])};const q=T_.findIndex((x,n)=>hit[i][n]&&!steps.some((y,m)=>m!==i&&y.k===s.k&&pick[m]===n));return q<0?{s:'no'}:{s:'mv',r:q}})};
 // ---------- one job
 function job(host,id,opt={}){css();const j=T.find(x=>x.id===id);if(!j)return hub(host);
- const N_=j.steps.length;let mem=opt.mem??(V()[id]?.h!=null),i=0,armed=false,v,goal,slip,wrongs=0,log=[],raw=0,held=false,prog=0,taps=0,time=0,spd=0,lock=0,done=false,t=0,last=0,callout=null,perf=[],secs=0,dead=false,next=null,lastP=null;
+ const N_=j.steps.length;let mem=opt.mem??(V()[id]?.h!=null),i=0,armed=false,v,goal,slip,wrongs=0,log=[],raw=0,held=false,prog=0,taps=0,time=0,spd=0,lock=0,done=false,t=0,last=0,callout=null,d3=null,s0,u0,perf=[],secs=0,dead=false,next=null,lastP=null;
  const sig=j.steps.map(s=>s.k).join(),timed=s=>s.y==='hold'||!!s.sp;
  const cards=mixUp([...new Set([...j.steps.map(s=>s.k),...j.x])]);
  v=j.steps.map(()=>0);goal=[...v];slip=j.steps.map(()=>0);
  const P0=V()[id]?.p,resume=P0&&P0.i>0&&P0.i<N_&&(P0.k?P0.k===sig:P0.slip?.length===N_&&!/^(sandcast|compression|diecut)$/.test(id))&&(opt.mem==null||opt.mem===P0.mem)&&!opt.fresh;if(resume){i=P0.i;mem=P0.mem;slip=[...P0.slip];log=[...P0.log];perf=[...P0.perf||[]];secs=P0.secs||0;v=v.map((_,n)=>n<i?1:0);goal=[...v]}
  const mark=()=>{(V()[id]??={}).p={i,mem,slip,log,perf,secs:Math.round(secs),k:sig};keep()};
- host.innerHTML=`<div class="mkj"><div class="mkh"><a class="btn" href="#make">All jobs</a><h2>${esc(j.n)}</h2><button data-a="s" aria-pressed="${!!V().snd}">Sound</button><button data-a="r">Start again</button><div class="mkseg" role="group" aria-label="Difficulty"><button data-m="0" aria-pressed="${!mem}">With help</button><button data-m="1" aria-pressed="${mem}">From memory</button></div></div><div class="mkq" aria-live="polite"><p class="d"></p><p class="f"></p></div><div class="mkg"><div class="mkbg"></div><svg viewBox="0 0 640 400" tabindex="0" role="application" aria-label="${esc(j.n)} workspace">${defs}${bench}<g class="sc"></g><g class="ui"></g></svg></div><div class="mkt" role="group" aria-label="Keywords"></div><aside class="mks"><h3>Method</h3><ol></ol><p class="left"></p></aside></div>`;
+ host.innerHTML=`<div class="mkj"><div class="mkh"><a class="btn" href="#make">All jobs</a><h2>${esc(j.n)}</h2><button data-a="d" aria-pressed="${!!V().td}">3D</button><button data-a="s" aria-pressed="${!!V().snd}">Sound</button><button data-a="r">Start again</button><div class="mkseg" role="group" aria-label="Difficulty"><button data-m="0" aria-pressed="${!mem}">With help</button><button data-m="1" aria-pressed="${mem}">From memory</button></div></div><div class="mkq" aria-live="polite"><p class="d"></p><p class="f"></p></div><div class="mkg"><div class="mkbg" style="--bk:url(${new URL('img/'+(BACK[id]||'milling')+'.jpg',document.baseURI)})"></div><svg viewBox="0 0 640 400" tabindex="0" role="application" aria-label="${esc(j.n)} workspace">${defs}<g class="bn">${bench}</g><g class="sc"></g><g class="ui"></g></svg></div><div class="mkt" role="group" aria-label="Keywords"></div><aside class="mks"><h3>Method</h3><ol></ol><p class="left"></p><div class="mkn"><h3>What each part does ${TAG}</h3><dl></dl></div></aside></div>`;
  const $=s=>host.querySelector(s),root=$('.mkj'),q=$('.mkq'),stage=$('.mkg'),svg=$('.mkg svg'),sc=$('.sc'),ui=$('.ui'),tray=$('.mkt'),ol=$('.mks ol');
  host.querySelectorAll('.mkseg button').forEach(b=>b.onclick=()=>{const m=b.dataset.m==='1';if(m!==mem)job(host,id,{...opt,mem:m,fresh:0})});
  $('[data-a=r]').onclick=()=>{delete V()[id]?.p;keep();job(host,id,{...opt,mem,fresh:1})};
+ const flat=()=>{d3?.close();d3=null;stage.classList.remove('d3');s0=null};
+ const solid=()=>load3().then(M=>{if(dead||done||!V().td||d3)return;d3=M.open(stage,id);stage.classList.add('d3');s0=null}).catch(()=>{V().td=0;keep();$('[data-a=d]')?.setAttribute('aria-pressed',false);say('3D could not start in this browser.')});
+ $('[data-a=d]').onclick=e=>{V().td=V().td?0:1;keep();e.currentTarget.setAttribute('aria-pressed',!!V().td);if(!done)V().td?solid():flat()};
  $('[data-a=s]').onclick=e=>{V().snd=V().snd?0:1;keep();e.currentTarget.setAttribute('aria-pressed',!!V().snd);SFX.ok()};
  const say=(m,c='')=>{q.className='mkq '+(c&&'mk'+c);q.querySelector('.f').textContent=m};
  const how=s=>s.y==='place'?'Put it in the marked space.':s.y==='move'?(s.sp?(s.sp[1]>=2000?'Drag the ring along the line, quickly.':'Drag the ring along the line. Keep the speed in the white band.'):'Drag the ring along the line.'):s.y==='hold'?'Press and hold. Let go on the line in the white band.':`Tap the ring${(s.n||s.pts.length)>1?` ${s.n||s.pts.length} times`:''}.`;
  const ask=()=>{const s=j.steps[i];q.querySelector('.d').textContent=mem&&wrongs<2&&!armed?`Step ${i+1} of ${N_}. What comes next?`:s.d;$('.left').textContent=i<N_?`${N_-i} ${N_-i===1?'step':'steps'} left`:''};
- const deal=()=>{const rest=j.steps.slice(i).map(s=>s.k);tray.innerHTML=cards.filter(k=>rest.includes(k)||j.x.includes(k)).map(k=>`<button data-k="${esc(k)}" aria-pressed="${armed&&j.steps[i].k===k}">${esc(k)}</button>`).join('')};
+ const deal=()=>{tell();const rest=j.steps.slice(i).map(s=>s.k);tray.innerHTML=cards.filter(k=>rest.includes(k)||j.x.includes(k)).map(k=>`<button data-k="${esc(k)}" aria-pressed="${armed&&j.steps[i].k===k}">${esc(k)}</button>`).join('')};
  const arm=()=>{armed=true;raw=prog=taps=time=spd=0;stage.classList.add('arm');ask();for(const b of tray.children)b.setAttribute('aria-pressed',b.dataset.k===j.steps[i].k);say(how(j.steps[i]));svg.focus({preventScroll:true})};
  const pick=k=>{if(done)return false;if(lock){next=k;return false}const s=j.steps[i];if(armed)return k===s.k;if(k===s.k){arm();return true}
   slip[i]++;wrongs++;const later=j.steps.findIndex((x,n)=>n>i&&x.k===k);ask();say(`${k}: ${W[k]||''} ${later<0?'Not used in this process.':'Not yet.'}`,'bad');const b=[...tray.children].find(x=>x.dataset.k===k);b?.classList.remove('no');void b?.offsetWidth;b?.classList.add('no');return false};
  const fault=m=>{SFX.bad();slip[i]++;log.push([j.steps[i].k,m]);say(m+' Try again.','bad');stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');held=false;lock=1;next=null;setTimeout(()=>{goal[i]=0;v[i]=0;raw=prog=taps=time=spd=0;lock=0;next=null},1100)};
+ const kit=(PARTS[id]||'').split('\n').filter(Boolean).map(x=>x.split('|')),tell=()=>{const n=$('.mkn');if(!n)return;const a=kit.filter(x=>!mem||+x[0]<=i);n.hidden=!a.length;n.querySelector('dl').innerHTML=a.map(x=>`<dt>${esc(x[1])}</dt><dd>${esc(x[2])}</dd>`).join('')};
  const line=s=>{const li=document.createElement('li');li.innerHTML=md(s.m)+(s.a?' '+TAG:'');ol.append(li)};
  const end=s=>s.y==='move'?s.path.at(-1):s.y==='tap'?s.pts.at(-1):[s.x,s.Y];
  const win=a=>{const s=j.steps[i],good=s.y==='hold'?Math.abs(raw-1)<=.05:s.sp?a>=s.sp[0]*1.35&&a<=s.sp[1]*.8:false,best=good&&!slip[i];if(best)perf.push(i);SFX[best?'perfect':s.y==='place'?'put':'ok']();goal[i]=1;held=false;armed=false;lock=1;callout=[s.k,...end(s),best];stage.classList.remove('arm');line(s);say(best?'Perfect.':'Done.','ok');
@@ -495,7 +652,7 @@ function job(host,id,opt={}){css();const j=T.find(x=>x.id===id);if(!j)return hub
  const pt=e=>{const m=svg.getScreenCTM();return [(e.clientX-m.e)/m.a,(e.clientY-m.f)/m.d]},near=(p,x,y,r)=>Math.hypot(p[0]-x,p[1]-y)<r,scale=()=>640/(svg.clientWidth||640),reach=()=>Math.max(38,30*scale());
  const segs=s=>s.seg??=(()=>{let L=0;return s.path.slice(1).map((b,n)=>{const a=s.path[n],d=Math.hypot(b[0]-a[0],b[1]-a[1]),r={a,b,d,o:L};L+=d;s.len=L;return r})})();
  const along=(s,p)=>{const S_=segs(s),d=c(p)*s.len,g=S_.find(x=>d<=x.o+x.d)||S_.at(-1),k=(d-g.o)/g.d;return [g.a[0]+(g.b[0]-g.a[0])*k,g.a[1]+(g.b[1]-g.a[1])*k]};
- const project=(s,p)=>{let best=[1e9,prog];const win_=Math.max(60,s.len*.2);for(const g of segs(s)){const k=c(((p[0]-g.a[0])*(g.b[0]-g.a[0])+(p[1]-g.a[1])*(g.b[1]-g.a[1]))/(g.d*g.d)),o=g.o+k*g.d;if(o<prog*s.len-1||o>prog*s.len+win_)continue;const d=Math.hypot(p[0]-g.a[0]-(g.b[0]-g.a[0])*k,p[1]-g.a[1]-(g.b[1]-g.a[1])*k);if(d<best[0])best=[d,o/s.len]}return best[0]<Math.max(90,70*scale())?best[1]:prog};
+ const project=(s,p)=>{let best=[1e9,prog];const win_=Math.max(60,s.len*(s.len<260?.45:.2));for(const g of segs(s)){const k=c(((p[0]-g.a[0])*(g.b[0]-g.a[0])+(p[1]-g.a[1])*(g.b[1]-g.a[1]))/(g.d*g.d)),o=g.o+k*g.d;if(o<prog*s.len-1||o>prog*s.len+win_)continue;const d=Math.hypot(p[0]-g.a[0]-(g.b[0]-g.a[0])*k,p[1]-g.a[1]-(g.b[1]-g.a[1])*k);if(d<best[0]-.5)best=[d,o/s.len]}return best[0]<Math.max(90,70*scale())?best[1]:prog};
  const step=()=>armed&&!lock&&!done?j.steps[i]:null;
  const moved=p=>{const s=step();prog=Math.max(prog,p);v[i]=goal[i]=Math.min(.999,prog);if(prog>=.985){if(s.sp){const a=s.len/Math.max(.001,time);if(a>s.sp[1])return fault(s.fast||'Too fast.');if(a<s.sp[0])return fault(s.slow||'Too slow.');return win(a)}win()}};
  const release=()=>{const s=step();if(!held)return;held=false;if(!s||s.y!=='hold')return;if(raw<.12){raw=v[i]=goal[i]=0;return say('Press and hold. Let go in the white band.')}const b=band();raw<b[0]?fault(s.lo[0]):raw>b[1]?fault(s.hi[0]):win()};
@@ -528,13 +685,13 @@ function job(host,id,opt={}){css();const j=T.find(x=>x.id===id);if(!j)return hub
   const d='M'+s.path.map(p=>p.join(' ')).join('L'),[x,y]=along(s,prog),[a,b2]=along(s,Math.min(1,prog+.04)),an=Math.atan2(b2-y,a-x)*180/Math.PI;let g='';if(s.sp){const hi=s.sp[1]>=2000?s.sp[0]*3:s.sp[1];g=gauge(170,300,'Speed',held?spd:0,s.sp[0],hi,s.sp[1]>=2000?hi:hi*1.4)}
   const [ex,ey]=s.path.at(-1);return `<path d="${d}" fill="none" stroke="#000a" stroke-width="8"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.5" stroke-dasharray="3 9" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="8" fill="#fff"/>`+ring(x,y)+(prog<.96?`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(an)})"><path d="M-7 -8L6 0L-7 8" fill="none" stroke="#fff" stroke-width="5"/></g>`:'')+g};
  let lp=0;// only touch the page when the picture has really changed
- let s0,u0;const paint=()=>{const a=j.draw(v,t),b=overlay();if(a!==s0)sc.innerHTML=s0=a;if(b!==u0)ui.innerHTML=u0=b};
- const frame=n=>{if(!svg.isConnected){dead=true;return}requestAnimationFrame(frame);const dt=Math.min(.05,(n-last)/1000||0);last=n;if(document.hidden)return;if(!calm)t+=dt;if(!done)secs+=dt;const s=step();
+ const paint=()=>{const b=overlay();let a=j.draw(v,t);if(d3)try{a=d3.draw(a)}catch(e){console.error(e);V().td=0;flat();a=j.draw(v,t)}if(a!==s0)sc.innerHTML=s0=a;if(b!==u0)ui.innerHTML=u0=b};
+ const frame=n=>{if(!svg.isConnected){dead=true;d3?.close();d3=null;return}requestAnimationFrame(frame);const rd=Math.min(.4,(n-last)/1000||0),dt=Math.min(.05,rd);last=n;if(document.hidden)return;if(!calm)t+=dt;if(!done)secs+=dt;const s=step();
   if(s?.y==='hold'&&held){raw+=dt/2.1;if((raw*12|0)!==((raw-dt/2.1)*12|0))tone(180+raw*260,.07,'triangle',.06);v[i]=goal[i]=raw;if(raw>=1.38)release()}
-  if(s?.y==='move'&&held){time+=dt;const ins=(prog-lp)*(s.len||0)/Math.max(dt,.001);spd+=(ins-spd)*Math.min(1,dt*7)}lp=prog;
+  if(s?.y==='move'&&held){time+=rd;const ins=(prog-lp)*(s.len||0)/Math.max(rd,.001);spd+=(ins-spd)*Math.min(1,rd*7)}lp=prog;
   v.forEach((x,k)=>{if(x!==goal[k]){const d=goal[k]-x,m=dt*(j.steps[k].y==='place'?3:3.2);v[k]=Math.abs(d)<=m?goal[k]:x+Math.sign(d)*m}});paint()};
- j.steps.slice(0,i).forEach(line);ask();deal();say('');paint();requestAnimationFrame(frame);
- if(opt.debug)return {j,state:()=>({i,armed,lock,done,raw,slip:[...slip]}),peek:(a,tt=.4)=>{v=[...a];goal=[...a];t=tt;paint()}}}
+ if(V().td)solid();j.steps.slice(0,i).forEach(line);ask();deal();say('');paint();requestAnimationFrame(frame);
+ if(opt.debug)return {j,d3:()=>d3,state:()=>({i,armed,lock,done,raw,slip:[...slip]}),peek:(a,tt=.4)=>{v=[...a];goal=[...a];t=tt;paint()}}}
 // ---------- work orders: read what the customer wants, choose the process, then make it. [process, brief, why, wrong choices]
 const ORD=[['sandcast','20 large cast iron post boxes','Cast iron has a high melting point, which green sand can take. It suits one-offs and batches.','diecast spinning extrusion'],
 ['diecast','100,000 zinc toy cars','Zinc melts at a low temperature and the tool steel mould is reusable, so it suits mass production.','sandcast investment dropforge'],
