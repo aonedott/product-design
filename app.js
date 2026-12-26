@@ -10,7 +10,12 @@ const shuffle=(a,r=Math.random)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j
 // ---------- saved progress. S.done and S.miss count results, S.text holds written answers, S.ans the answers given to each question,
 // S.run and S.prun a practice set in progress, S.mk the Make jobs, S.paper a mock paper in progress, S.mocks finished papers, S.fc and S.ln the flashcards
 const KEY='aqa7552',BLANK=()=>({done:{},miss:{},text:{},ans:{},dive:{best:{},miss:{},daily:{}},fc:{},ln:{},mocks:[]});
-const fill=v=>{const b=BLANK();return v&&typeof v==='object'&&!Array.isArray(v)?{...b,...v,dive:{...b.dive,...v.dive}}:b};let S=BLANK(),kept=true;
+// MOVED lists questions whose mark points changed: keep what was written, clear the old ticks. S.mv says it's been done
+const move=s=>{if(s.mv)return s;s.mv=1;const to=x=>MOVED[x]||x,P=[s.paper,...s.mocks].filter(Boolean);
+ for(const [a,b] of Object.entries(MOVED)){[s.ans,s.run?.a,...P.map(p=>p.t)].forEach(o=>{if(o)delete o[a]});if(a!==b)[s.text,s.done,s.miss,...P.map(p=>p.a)].forEach(o=>{if(o&&a in o){o[b]??=o[a];delete o[a]}})}
+ P.forEach(p=>{if(p.p)p.p=p.p.map(to)});if(s.run?.q)s.run.q=s.run.q.map(to);if(s.ex)s.ex=to(s.ex);return s};
+const fill=v=>{const b=BLANK();return move(v&&typeof v==='object'&&!Array.isArray(v)?{...b,...v,dive:{...b.dive,...v.dive}}:b)};
+let S=fill(),kept=true;
 try{S=fill(JSON.parse(localStorage.getItem(KEY)))}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));if(!kept){kept=true;state()}}catch{kept=false;state()}};
 const state=()=>{const e=$('#kept');if(e)e.textContent=kept?'Progress saves in this browser.':'This browser isn’t letting the site save. Use Back up before you close it.'};
@@ -79,10 +84,10 @@ function task(k,host,next,mem=()=>S.ans){
   body.innerHTML='<div class="mt">'+rows.map((r,i)=>`<label><span>${md(r[0])}</span><select id="m${i}"><option value="">Choose…</option>${o.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`).join('')+'</div>';
   const sel=$$('select',body);const put=()=>keep({v:Object.fromEntries(rows.map((r,i)=>[r[0],sel[i].value]).filter(x=>x[1])),r:null});sel.forEach((s,i)=>{const v=A.v?.[rows[i][0]];if(v&&o.includes(v))s.value=v;s.onchange=()=>{s.classList.remove('right','wrong');put()}});
   const mark=old=>{if(sel.some(s=>!s.value))return msg.innerHTML='<p>Choose an answer for every row first.</p>';let n=0;sel.forEach((s,i)=>{const ok=s.value===rows[i][1];n+=ok;s.classList.toggle('right',ok);s.classList.toggle('wrong',!ok)});end(n===rows.length,n===rows.length?'All correct.':`${n} of ${rows.length} right. Change the red ones.`,0,old)};btn('Check',()=>mark(),'go');
-  const show=old=>{sel.forEach((s,i)=>{s.value=rows[i][1];s.classList.remove('wrong');s.classList.add('right')});if(!old)put();end(false,'Answers shown.',1,old)};btn('Show answers',()=>show());if(A.r===2)show(1);else if(A.r!=null)mark(1);
+  const show=old=>{sel.forEach((s,i)=>{s.value=rows[i][1];s.classList.remove('wrong');s.classList.add('right')});if(!old)put();end(false,'Answers shown.',1,old)};btn('Show answers',()=>show());if(sel.some(s=>!s.value))delete A.r;if(A.r===2)show(1);else if(A.r!=null)mark(1);
  }
  if(k.y==='o'){
-  let a=shuffle(k.d);while(a.every((x,i)=>x===k.d[i]))a=shuffle(k.d);if(A.v?.length===a.length&&A.v.every(x=>k.d.includes(x)))a=[...A.v];
+  let a=shuffle(k.d);while(a.every((x,i)=>x===k.d[i]))a=shuffle(k.d);if(A.v?.length===a.length&&A.v.every(x=>k.d.includes(x)))a=[...A.v];else delete A.r;
   const draw=(f,d)=>{body.innerHTML='<ol class="ord">'+a.map((x,i)=>`<li><span>${md(x)}</span><button aria-label="Move up: ${esc(x)}" data-i="${i}" data-d="-1" ${i?'':'disabled'}>↑</button><button aria-label="Move down: ${esc(x)}" data-i="${i}" data-d="1" ${i<a.length-1?'':'disabled'}>↓</button></li>`).join('')+'</ol>';
    $$('button',body).forEach(b=>b.onclick=()=>{const i=+b.dataset.i,j=i+ +b.dataset.d;[a[i],a[j]]=[a[j],a[i]];keep({v:a,r:null});draw(j,b.dataset.d)});
    if(f!=null)($(`button[data-i="${f}"][data-d="${d}"]:not(:disabled)`,body)||$(`button[data-i="${f}"]:not(:disabled)`,body))?.focus()};draw();
@@ -100,8 +105,11 @@ function task(k,host,next,mem=()=>S.ans){
  if(k.y==='w'){
   body.innerHTML='<textarea aria-label="Your answer" placeholder="Your answer"></textarea>';const t=$('textarea',body);t.value=S.text[k.id]||'';t.oninput=()=>{S.text[k.id]=t.value;save()};
   const mark=()=>{if(t.value.trim().length<15)return msg.innerHTML='<p>Write an answer first.</p>';$('.wds',host).innerHTML=wordList([...early(k),...later(k)]);
+   if(banded(k)){msg.innerHTML=`<p><strong>Which band fits your whole answer best?</strong> Then pick a mark in it.</p><div class="bh"></div><p class="score" aria-live="polite"></p>${guide(k)}<div class="model"><h4>Model answer</h4><p>${md(k.e)}</p></div>`;
+    const up=n=>{$('.score',msg).innerHTML=n==null?'':`<strong>${n} out of ${k.m}</strong>`;if(n!=null&&n>=k.m/2){if(!S.done[k.id])finish(k,true);if(next&&!$('.nx',bar))btn('Next',next,'go nx')}},g=mem()[k.id]?.b??null;
+    bandPick($('.bh',msg),k,g,v=>{keep({b:v});up(v)});keep({m:1});return up(g)}
    msg.innerHTML=`<p><strong>Tick each point your answer made.</strong> One mark each, up to ${k.m}.</p><ul class="pts">${k.d.map((p,i)=>`<li><label><input type="checkbox" id="p${i}"${(mem()[k.id]?.t||[]).includes(i)?' checked':''}><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><div class="model"><h4>Model answer</h4><p>${md(k.e)}</p></div>`;
-   const up=()=>{const n=Math.min(k.m,$$('.pts input',msg).filter(x=>x.checked).length);$('.score',msg).innerHTML=`<strong>${n} out of ${k.m}</strong>${band(n,k.m)}`;if(n>=k.m/2){if(!S.done[k.id])finish(k,true);if(next&&!$('.nx',bar))btn('Next',next,'go nx')}};
+   const up=()=>{const n=Math.min(k.m,$$('.pts input',msg).filter(x=>x.checked).length);$('.score',msg).innerHTML=`<strong>${n} out of ${k.m}</strong>`;if(n>=k.m/2){if(!S.done[k.id])finish(k,true);if(next&&!$('.nx',bar))btn('Next',next,'go nx')}};
    $$('.pts input',msg).forEach(x=>x.onchange=()=>{keep({t:$$('.pts input',msg).flatMap((x,i)=>x.checked?[i]:[])});up()});keep({m:1});up()};btn('Mark my answer',mark,'go');if(A.m)mark();
  }
  if(next)btn('Skip',next);
@@ -118,7 +126,19 @@ const cmds=q=>Object.keys(CMD).filter(c=>new RegExp('(^|[.\\\\] ?|and |choices\\
 const mins=(m,n=1)=>{const s=m*(n===2?67.5:75);return s<120?`${Math.floor(s/60)} min${s%60?' '+s%60+' s':''}`:`${Math.round(s/60)} min`};
 const figure=k=>k.i?`<figure class="fig1"><img src="${IMGSRC(k.i[0])}" alt="${esc(k.i[1])}"><figcaption>Figure 1</figcaption></figure>`:'';
 const chips=k=>`<div class="chips">${cmds(k.q).map(c=>`<span><b>${c}</b> ${CMD[c][1]}</span>`).join('')}</div>`;
-const band=(n,m)=>m<6?'':`<p class="band">${['Bottom band','Middle band','Top band'][n>m*2/3?2:n>m/3?1:0]}. ${n>m*2/3?'Every point needs to be about this product.':n>m/3?'Link each point to this product to move up.':'Add reasons, then link them to this product.'}</p>`;
+// 6, 9 and 12 mark answers are judged by band, the way AQA does it. The mark points are only a guide.
+const banded=k=>k.y==='w'&&k.m>=6;
+const BANDS=q=>{const c=cmds(q),has=(...w)=>w.some(x=>c.includes(x));
+ if(has('Compare'))return ['Most points compare both on the same thing and say what the difference means here. It covers a range of points, and says which is better if the question asks.','Some real comparison, but some points only cover one of them or could be about anything.','Two separate descriptions, or only one of them covered.'];
+ if(has('Evaluate','Analyse','Justify','Discuss'))return ['A range of developed points, nearly all about this product or situation. Both sides if the question needs them, and a judgement backed by reasons.','Good points with some reasons. Some are general, one side is thin, or the judgement is missing.','Mostly facts or description. Few reasons, and it could be about any product.'];
+ if(has('Describe')&&!has('Explain'))return ['Detailed and in a sensible order. Everything the question asks for is there.','Most of the main points are there, but some lack detail or are out of order.','A few simple points with big gaps.'];
+ return ['A range of points, each with a reason and what it means for this product or situation. Everything the question names is covered.','Good knowledge with some reasons, but not always linked to this product or situation.','Simple or general statements that could be about any product.']};
+// draws the bands in host; got is the saved mark (or null), pick(n) saves a new one, lock stops changes
+const bandPick=(host,k,got,pick,lock)=>{const t=k.m/3,T=BANDS(k.q),rows=[2,1,0].map(b=>[['Bottom band','Middle band','Top band'][b],T[2-b],Array.from({length:t},(_,x)=>b*t+t-x)]);rows.push(['No marks','Nothing that answers the question.',[0]]);
+ host.innerHTML='<div class="bands" role="group" aria-label="Your mark">'+rows.map(([n,d,m])=>'<div class="bd"><div><strong>'+n+'</strong><p>'+d+'</p></div><div class="bm">'+m.map(x=>'<button type="button" data-v="'+x+'" aria-label="'+x+' out of '+k.m+'"'+(lock?' disabled':'')+'>'+x+'</button>').join('')+'</div></div>').join('')+'</div>';
+ const show=v=>$$('.bd',host).forEach(r=>{let on=false;$$('button',r).forEach(b=>{const hit=v!=null&&+b.dataset.v===v;b.setAttribute('aria-pressed',hit);on=on||hit});r.classList.toggle('on',on)});
+ show(got);$$('.bm button',host).forEach(b=>b.onclick=()=>{const v=+b.dataset.v;show(v);pick(v)})};
+const guide=k=>'<details class="model"><summary>Points AQA might look for</summary><p>A guide, not a checklist. Other right points count too.</p><ul>'+k.d.map(p=>'<li>'+md(p)+'</li>').join('')+'</ul></details>';
 // ---------- depth: light follows the pointer, tiles tilt and photos shift behind them
 let near3=[];const light=()=>{if(calm||!matchMedia('(hover:hover)').matches)return;let ev=null,on=null;
  const step=()=>{const e=ev;ev=null;const t=e.target.closest?.('.tile'),R=$$('.tile').map(x=>[x,x.getBoundingClientRect()]).filter(([,r])=>r.bottom>0&&r.top<innerHeight&&e.clientX>r.left-110&&e.clientY>r.top-110&&e.clientX<r.right+110&&e.clientY<r.bottom+110);
@@ -471,11 +491,13 @@ function mock(){
   $$('section',h).forEach((x,i)=>$$('textarea,input',x).forEach((t,j)=>{t.value=M.a[P[i].id]?.[j]||'';t.oninput=()=>{(M.a[P[i].id]??=[])[j]=t.value;save()}}));
   scrollTo(0,0);clearInterval(mockT);mockT=setInterval(()=>{const t=$('#mt');if(!t)return clearInterval(mockT);const s=Math.round((end-Date.now())/1000),a=Math.abs(s);if(s!==Math.round(M.left/1000)){M.left=end-Date.now();if(s%5===0)save()}t.textContent=`${s<0?'+':''}${a>=3600?Math.floor(a/3600)+':':''}${String(Math.floor(a%3600/60)).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`;t.classList.toggle('low',s<120)},1000);
   const finish2=()=>{clearInterval(mockT);if(!old){M.fin=1;save()}const got=P.map(()=>0),is3=k=>k.y==='w'&&cmds(k.q).some(c=>CMD[c][2]==='AO3');$('#fin2').remove();
-   const up=()=>{const s=got.reduce((a,b)=>a+b,0);$('#mt').textContent=`${s} of ${tot}`;$('#mt').classList.remove('low');return s};
+   const up=()=>{const s=old?M.s:got.reduce((a,b)=>a+b,0);$('#mt').textContent=`${s} of ${tot}`;$('#mt').classList.remove('low');return s};
    $$('section',h).forEach((x,i)=>{const k=P[i],m=mk(k),b=$('.mark',x);$$('textarea,input',x).forEach(t=>t.readOnly=true);
     if(k.y==='c'){const v=parseFloat(($('input',x).value||'').replace(/[£,\s]/g,'')),ok=Math.abs(v-k.a)<=k.tol+1e-9;if(ok)got[i]=m;b.innerHTML=`<p class="${ok?'good':'bad'}">${ok?`${m} of ${m}`:`The answer is ${k.a.toLocaleString('en-GB')} ${esc(k.u)}`}</p>${ok?'':`<label>Method marks <select>${Array.from({length:m},(_,j)=>`<option>${j}</option>`).join('')}</select></label>`}<div class="work"></div>`;showMath($('.work',b),k.d);if(!ok){const z=$('select',b);got[i]=z.value=+(M.t[k.id]||0);z.disabled=!!old;z.onchange=e=>{got[i]=M.t[k.id]=+e.target.value;save();up()}}}
-    else{b.innerHTML=`${chips(k)}${wordList([...early(k),...later(k)])}<ul class="pts">${k.d.map((p,j)=>`<li><label><input type="checkbox" id="m${i}_${j}"${(M.t[k.id]||[]).includes(j)?' checked':''}${old?' disabled':''}><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><details class="model"><summary>Model answer</summary><p>${md(k.e)}</p></details>`;const u=()=>{got[i]=Math.min(m,$$('.pts input',b).filter(z=>z.checked).length);$('.score',b).innerHTML=`<strong>${got[i]} of ${m}</strong>${band(got[i],m)}`;up()};$$('.pts input',b).forEach(z=>z.onchange=()=>{M.t[k.id]=$$('.pts input',b).flatMap((x,j)=>x.checked?[j]:[]);save();u()});u()}});up();
-   const f=$('#fin');if(old){f.textContent='Back';f.onclick=()=>{menu();scrollTo(0,0)};return scrollTo(0,0)}f.textContent='Save score';f.onclick=()=>{const s=up(),A=w=>[P.reduce((a,k,i)=>a+(is3(k)===w?got[i]:0),0),P.reduce((a,k)=>a+(is3(k)===w?mk(k):0),0)];S.mocks.push({d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}),n:N,s,m:tot,a3:A(true),a4:A(false),p:M.p,a:M.a,t:M.t});delete S.paper;S.mocks=S.mocks.slice(-30);P.forEach((k,i)=>{if(got[i]>=mk(k)/2)S.done[k.id]=1;else S.miss[k.id]=(S.miss[k.id]||0)+1});save();prog();menu();scrollTo(0,0)};scrollTo(0,0)};
+    else if(banded(k)&&!(old&&!M.b)){b.innerHTML=`${chips(k)}${wordList([...early(k),...later(k)])}<p><strong>Which band fits your whole answer best?</strong></p><div class="bh"></div><p class="score"></p>${guide(k)}<details class="model"><summary>Model answer</summary><p>${md(k.e)}</p></details>`;M.b??={};
+     const u=v=>{got[i]=v||0;$('.score',b).innerHTML=v==null?'Not marked yet':`<strong>${v} of ${m}</strong>`;up()},g=M.b[k.id]??null;bandPick($('.bh',b),k,g,v=>{M.b[k.id]=v;save();u(v)},old);u(g)}
+    else{b.innerHTML=`${chips(k)}${wordList([...early(k),...later(k)])}<ul class="pts">${k.d.map((p,j)=>`<li><label><input type="checkbox" id="m${i}_${j}"${(M.t[k.id]||[]).includes(j)?' checked':''}${old?' disabled':''}><span>${md(p)}</span></label></li>`).join('')}</ul><p class="score"></p><details class="model"><summary>Model answer</summary><p>${md(k.e)}</p></details>`;const u=()=>{got[i]=Math.min(m,$$('.pts input',b).filter(z=>z.checked).length);$('.score',b).innerHTML=`<strong>${got[i]} of ${m}</strong>`;up()};$$('.pts input',b).forEach(z=>z.onchange=()=>{M.t[k.id]=$$('.pts input',b).flatMap((x,j)=>x.checked?[j]:[]);save();u()});u()}});up();
+   const f=$('#fin');if(old){f.textContent='Back';f.onclick=()=>{menu();scrollTo(0,0)};return scrollTo(0,0)}f.textContent='Save score';f.onclick=()=>{const s=up(),A=w=>[P.reduce((a,k,i)=>a+(is3(k)===w?got[i]:0),0),P.reduce((a,k)=>a+(is3(k)===w?mk(k):0),0)];S.mocks.push({d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}),n:N,s,m:tot,a3:A(true),a4:A(false),p:M.p,a:M.a,t:M.t,b:M.b||{}});delete S.paper;S.mocks=S.mocks.slice(-30);P.forEach((k,i)=>{if(got[i]>=mk(k)/2)S.done[k.id]=1;else S.miss[k.id]=(S.miss[k.id]||0)+1});save();prog();menu();scrollTo(0,0)};scrollTo(0,0)};
   $('#fin').onclick=$('#fin2').onclick=finish2;if(old||M.fin)finish2()};
  menu();
 }
