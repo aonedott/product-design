@@ -415,7 +415,7 @@ const cardSel=v=>`<label class="one"><select id="fg" aria-label="Topic"><option>
 let keys=null;addEventListener('keydown',e=>{if(!keys||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('select,textarea,input[type=search],a,dialog'))return;keys(e)});
 function cards(){
  let g=cardTopic(S.fcg),q=[],n=0,total=0,busy=0;
- main.innerHTML=`<h2>Flashcards</h2>${PIV(FC,'cards')}${cardSel(g)}<div id="fx"></div>`;
+ main.innerHTML=`<h2>Flashcards</h2>${PIV(FC,'cards')}<div class="fcol">${cardSel(g)}<div id="fx"></div></div>`;
  $('#fg').onchange=e=>{g=S.fcg=e.target.value;save();start()};
  const pool=()=>CARDS.filter(c=>inCards(c.l,g));
  const start=()=>{const p=pool();q=[...shuffle(p.filter(c=>S.fc[c.id]&&due(c))),...shuffle(p.filter(c=>!S.fc[c.id]))].slice(0,20);total=q.length;show()};
@@ -441,7 +441,7 @@ const pick4=(c,ok,txt)=>{const o=[c],seen=new Set([txt(c)]);for(const x of sib(c
 function learn(){
  S.ln??={};S.lo??={type:1};if(S.fcg==null)S.fcg='L:'+(S.last||'metals');
  let g=cardTopic(S.fcg),round=0,q=[],size=0,right=0,missed=new Set(),moved=[];
- main.innerHTML=`<h2>Flashcards</h2>${PIV(FC,'learn')}<div class="lset">${cardSel(g)}<label class="tog"><input type="checkbox" id="ty"${S.lo.type?' checked':''}><span>Typed answers</span></label></div><div id="fx"></div>`;
+ main.innerHTML=`<h2>Flashcards</h2>${PIV(FC,'learn')}<div class="fcol"><div class="lset">${cardSel(g)}<label class="tog"><input type="checkbox" id="ty"${S.lo.type?' checked':''}><span>Typed answers</span></label></div><div id="fx"></div></div>`;
  const h=$('#fx'),lv=c=>S.ln[c.id]||0,pool=()=>CARDS.filter(c=>inCards(c.l,g));
  $('#fg').onchange=e=>{g=S.fcg=e.target.value;save();round=0;start()};$('#ty').onchange=e=>{S.lo.type=+e.target.checked;save()};
  const meter=()=>{const p=pool(),a=p.filter(c=>lv(c)===2).length,b=p.filter(c=>lv(c)===1).length;return `<div class="lm" role="img" aria-label="${a} learnt, ${b} still learning, ${p.length-a-b} new"><i style="flex:${a}"></i><i style="flex:${b}"></i><i style="flex:${p.length-a-b}"></i></div><p class="lk"><span><b>${a}</b> learnt</span><span><b>${b}</b> still learning</span><span><b>${p.length-a-b}</b> new</span></p>`};
