@@ -34,6 +34,12 @@ grains=(x,y,n,q,s=5)=>rep(n,i=>C(x+((i*37)%60)-30,y-((i*23)%22),s,q)),
 // for the 3D view: a round part turned about x (half: cut open), and a part d deep
 RD=(x,q,half)=>`<g data-v="${x}"${half?'':' data-full="1"'}>${q}</g>`,DP=(d,q)=>`<g data-d="${d}">${q}</g>`,
 chuck=(x,y,h,a)=>R(x,y-h,34,h*2,SV)+(a?rep(4,i=>RAW(x,y-h+((i/4+a/900)%1)*h*2,34,3,'#0004')):'')+R(x+34,y-h*.78,20,h*.42,ST)+R(x+34,y+h*.36,20,h*.42,ST)+R(x+34,y-9,12,18,DK),
+// an end mill: helical flutes and teeth. a: how far it has turned. The 3D view makes the real twisted shape from data-mill
+mill=(x,y0,y1,r,a)=>{const H=Math.PI/2,n=14,band=(i,p,q,c_)=>{let L=[],K=[],out='';const end=()=>{if(L.length>1)out+=P('M'+L.join('L')+'L'+K.reverse().join('L')+'z',c_);L=[];K=[]};
+  for(let k=0;k<=n;k++){const y=y1-(y1-y0)*k/n,o=((i*H+(y1-y)*.022-a)%(4*H)+6*H)%(4*H)-2*H;let u=Math.max(-H,o+p),v=Math.min(H,o+q);if(o+p>H){u=Math.max(-H,o+p-4*H);v=Math.min(H,o+q-4*H)}if(v<=u){end();continue}if(L.length&&Math.abs(+L.at(-1).split(' ')[0]-(x+r*Math.sin(u)))>r)end();L.push(f(x+r*Math.sin(u))+' '+f(y));K.push(f(x+r*Math.sin(v))+' '+f(y))}end();return out};
+ return `<g data-mill="${[x,y0,y1,r,a].map(q=>+(+q).toFixed(3)).join()}">`+RAW(x-r,y0,r*2,y1-y0,SV)+rep(4,i=>band(i,.6,1.5,'#33424d')+band(i,1.2,1.5,'#71838f')+band(i,1.5,1.6,'#ffffff'))+rep(5,i=>P(`M${f(x-r+i*r*.4)} ${y1}h${f(r*.4)}l${f(-r*.3)} 5z`,'#cfdae1'))+'</g>'},
+// a gas bottle standing on the bench, with its valve and gauge
+gas=(x,q)=>RD(x,P(`M${x-25} 346V172Q${x-25} 146 ${x-9} 140H${x+9}Q${x+25} 146 ${x+25} 172V346z`,q)+R(x-7,118,14,24,DK))+C(x-17,122,11,'#e8eef2','stroke="#39444c" stroke-width="3"')+N(x-17,122,x-12,115,'#e5484d',2.4),
 tag=(x,y,s)=>`<text x="${x}" y="${y}" font-size="15" fill="#fff" stroke="#000b" stroke-width="3.5" paint-order="stroke" text-anchor="middle">${s}</text>`,
 barrel=(x,y,w,h)=>R(x,y,w,h,ST)+R(x,y+h*.24,w,h*.52,VOID);
 const bench=RAW(0,346,640,54,'url(#mkBe)')+rep(5,i=>N(0,356+i*10,640,356+i*10,'#0003',1.4))+rep(6,i=>N(60+i*110,346+(i%3)*10,60+i*110,356+(i%3)*10,'#0004',1.6))+RAW(0,345,640,3,'#ffd9a4','opacity=".5"');
@@ -130,7 +136,7 @@ hd('Spin the lathe',110,190,'Speed',['Too slow. The metal wrinkles.'],['Too fast
 mv('Roller tool',[[384,308],[330,300],[270,304],[212,306]],'Press the metal down over the shape, bit by bit. Steady.','A **roller tool** gradually presses the metal over the former. It leaves fine parallel lines.',{a:1,w:'roller|tool',sp:[30,230],fast:'Too fast. The metal wrinkled instead of flowing.',slow:'Too slow. The metal work hardened and split.'})
 ],([a,b,s,h,r],t)=>{const d=c(r),A=h>0?t*900*c(h):0,X=l(368,212,d),sh=h>1.03?Math.sin(t*60)*4:0;return at(0,sh,R(22,96,84,250,DK)+chuck(106,190,46,A)+D(a,P('M152 172H200V92Q300 96 362 122V258Q300 284 200 288V208H152z',WD)+(h>0?rep(4,i=>N(202,98+((i/4+t*3)%1)*184,360,126+((i/4+t*3)%1)*128,'#0002',3)):''),0,-60)+
  D(b,P(`M368 190V${l(66,120,d)}`+(d?`Q300 ${l(66,90,d)} ${X} ${l(66,86,d)}`:'')+`M368 190V${l(314,260,d)}`+(d?`Q300 ${l(314,290,d)} ${X} ${l(314,294,d)}`:''),'none','#cfd9e0',9)+(d>.1?rep(7,i=>N(X+(368-X)*i/7,l(86,104,i/7)-3,X+(368-X)*i/7,l(86,104,i/7)+6,'#0005',1.5)):''),40,0))+
- (s||b?at(l(108,0,s),0,R(376,158,22,64,SV)+R(398,178,120,24,ST)+R(500,140,84,206,DK)+(s>0?tag(542,132,'Tailstock'):'')+(s>=1?tag(446,170,'Pressure pad'):'')):R(610,140,84,206,DK))+tag(64,88,'Headstock')+tag(128,140-8,'Chuck')+(h>=.999&&s?(()=>{const q=[[384,318],[330,304],[270,308],[212,310]],i=Math.min(2,Math.floor(d*3)),k=d*3-i,x=l(q[i][0],q[i+1][0],k),y=l(q[i][1],q[i+1][1],k);return N(x+8,y+14,x+70,y+90,'url(#mkDk)',14)+N(x+8,y+14,x+70,y+90,'#77858f',12)+gear(x,y+4,17,A,'#ffd23f',6)})():'')});
+ (s||b?at(l(108,0,s),0,R(376,158,22,64,SV)+R(398,178,120,24,ST)+R(500,140,84,206,DK)+(s>0?tag(542,132,'Tailstock'):'')+(s>=1?tag(446,170,'Pressure pad'):'')):R(610,140,84,206,DK))+tag(64,88,'Headstock')+tag(128,140-8,'Chuck')+(h>=.999&&s?(()=>{const q=[[384,318],[330,304],[270,308],[212,310]],i=Math.min(2,Math.floor(d*3)),k=d*3-i,x=l(q[i][0],q[i+1][0],k),y=l(q[i][1],q[i+1][1],k);return N(x+8,y+14,x+70,y+90,'url(#mkDk)',14)+N(x+8,y+14,x+70,y+90,'#77858f',12)+at(x,y+4,`<g data-h="0" data-full="1">${P('M-8 -11Q0 -23 8 -11V11Q0 23 -8 11z',SV)}</g>`)})():'')});
 add('deepdraw','Deep drawing',0,'metal-forming',0,'an aerosol can',['Molten metal','Billet'],[
 pl('Blank',320,190,'Lay a flat disc over the hole in the die.','A flat sheet metal **blank** is placed over the die.',{a:1,w:'blank|sheet|disc'}),
 pl('Blank holder',320,160,'Hold the edge flat.','A **blank holder** stops the edge wrinkling.',{a:1,w:'blank holder|clamp'}),
@@ -144,18 +150,18 @@ const seam=(x,d,q)=>P(`M130 286H${f(x)}`,'none',q||'#c3ced6',15,'stroke-dasharra
 add('mig','MIG welding',1,'metal-joining','mig','a welded steel frame',['Tungsten electrode','Capillary action'],[
 mv('Clean the joint',[[120,262],[520,262]],'Brush off the rust and grease first.','The joint is **cleaned** of rust and grease.',{a:1,w:'clean|degreas|brush'}),
 pl('Earth clamp',90,300,'Complete the circuit so an arc can form.','An **earth clamp** completes the circuit.',{a:1,w:'earth|circuit'}),
-pl('Inert gas',540,90,'Turn on what keeps the air off the hot metal.','**Inert gas** shields the weld from the air.',{w:'inert|shield|argon'}),
+pl('Inert gas',576,240,'Turn on what keeps the air off the hot metal.','**Inert gas** shields the weld from the air.',{w:'inert|shield|argon'}),
 mv('Wire electrode',[[130,240],[510,240]],'Strike the arc and run along the joint at a steady speed.','A **wire electrode melts** and fills the joint.',{sp:[45,210],fast:'Too fast. The weld is thin and has not joined properly.',slow:'Too slow. You burned a hole through.',w:'wire|electrode'})
 ],([k,e,g,w],t)=>{const x=l(130,510,w),on=w>0&&w<1;return R(100,320,40,26,DK)+R(500,320,40,26,DK)+R(60,280,520,40,ST)+N(130,280,510,280,'#0008',6)+(k<1?rep(14,i=>140+i*27>l(120,520,k)?E(140+i*27,282,15,5,'#9a4b22'):''):'')+(k>0&&k<1?at(l(120,520,k),262,R(-26,-14,52,12,WD)+rep(9,i=>N(-22+i*5.5,-2,-22+i*5.5,16,'#cfd8de',2))):'')+
- D(e,P('M76 262h40l14 26h-34v30h-20z','#e5484d')+P('M80 262q-30 -40 -80 -40','none','#6b7c89',9))+D(g,RD(578,R(556,60,44,150,PO,'rx="14"')+R(570,44,16,18,DK))+P('M578 60q-40 -30 -70 30','none','#6b7c89',7),40,0)+(w>0?seam(x):'')+
- (k>=1&&e&&g?(on?P(`M${x-32} 216L${x-46} 284H${x+46}L${x+32} 216z`,'#9fe3ff','none',0,'opacity=".25"'):'')+DP(38,P(`M${x} 210V130Q${x} 80 ${x+100} 76`,'none','#39444c',38))+RD(x,P(`M${x-24} 164H${x+24}L${x+18} 226H${x-18}z`,CU))+N(x,226,x,on?276:250,'#ffd23f',5)+(on?glow(x,280,15,'#bfe6ff')+sparks(x,276,t,16):''):'')});
+ D(e,P('M76 262h40l14 26h-34v30h-20z','#e5484d')+P('M80 262q-30 -40 -80 -40','none','#6b7c89',9))+D(g,gas(610,PO)+(k>=1&&e?P(`M593 112Q${f((x+720)/2)} 0 ${x+88} 70`,'none','#4b5a66',6):''),40,0)+(w>0?seam(x):'')+
+ (k>=1&&e&&g?(on?P(`M${x-32} 216L${x-46} 284H${x+46}L${x+32} 216z`,'#9fe3ff','none',0,'opacity=".25"'):'')+DP(16,P(`M${x} 172V140Q${x} 112 ${x+26} 101`,'none','#c3ced6',15))+DP(26,P(`M${x+16} 106L${x+90} 68`,'none','#39444c',30)+P(`M${x+42} 110l22 -11l4 9l-20 10z`,'#e5484d'))+RD(x,P(`M${x-24} 164H${x+24}L${x+18} 226H${x-18}z`,CU))+N(x,226,x,on?276:250,'#ffd23f',5)+(on?glow(x,280,15,'#bfe6ff')+sparks(x,276,t,16):''):'')});
 add('tig','TIG welding',1,'metal-joining','tig','a neat stainless joint',['Wire electrode','Flux'],[
 mv('Clean the joint',[[120,262],[520,262]],'Get the metal spotless first.','The joint is **cleaned**.',{a:1,w:'clean|degreas|brush'}),
-pl('Argon gas',540,90,'Turn on the shield that keeps air out.','**Argon**, an inert gas, shields the weld.',{w:'argon|inert|shield'}),
+pl('Argon gas',576,240,'Turn on the shield that keeps air out.','**Argon**, an inert gas, shields the weld.',{w:'argon|inert|shield'}),
 hd('Tungsten electrode',130,262,'Weld pool',['No pool yet. The filler will not melt in.'],['Too long. You burned through thin metal.'],'Start the arc and wait for a small pool of melted metal.','An arc from a **tungsten electrode**, which does not melt, melts the metal.',{w:'tungsten'}),
 mv('Filler rod',[[150,250],[510,250]],'Feed this in by hand along the joint. Slow and even.','A separate **filler rod** is added by hand.',{sp:[30,150],fast:'Too fast. There are gaps in the weld.',slow:'Too slow. Too much heat has warped it.',w:'filler'})
-],([k,g,e,w],t)=>{const x=l(130,510,w),on=e>0&&w<1;return R(100,320,40,26,DK)+R(500,320,40,26,DK)+R(60,280,520,40,ZN)+N(130,280,510,280,'#0008',5)+(k<1?rep(14,i=>140+i*27>l(120,520,k)?E(140+i*27,282,14,4,'#8b8f7a'):''):'')+(k>0&&k<1?at(l(120,520,k),262,R(-26,-14,52,12,WD)+rep(9,i=>N(-22+i*5.5,-2,-22+i*5.5,16,'#cfd8de',2))):'')+D(g,RD(578,R(556,60,44,150,PO,'rx="14"')+R(570,44,16,18,DK)),40,0)+
- (w>0?P(`M130 285H${x}`,'none','#dfe7ec',11,'stroke-dasharray="4 2"'):'')+(e>1.03&&!w?C(130,284,14,VOID):'')+(k>=1&&g?(on?E(x,285,10+8*c(e),5,'#fff0b0')+glow(x,280,6+8*c(e),'#bfe6ff')+P(`M${x-26} 226L${x-38} 284H${x+38}L${x+26} 226z`,'#9fe3ff','none',0,'opacity=".22"'):'')+at(x,272,RD(0,R(-20,-150,40,106,'#c9748f')+R(-11,-190,22,44,DK)+P('M-4 -44h8v34l-4 10l-4 -10z',SV)),-14)+(e>=1?N(x+12,278,x+180,196,'#c3ced6',8):''):'')});
+],([k,g,e,w],t)=>{const x=l(130,510,w),on=e>0&&w<1;return R(100,320,40,26,DK)+R(500,320,40,26,DK)+R(60,280,520,40,ZN)+N(130,280,510,280,'#0008',5)+(k<1?rep(14,i=>140+i*27>l(120,520,k)?E(140+i*27,282,14,4,'#8b8f7a'):''):'')+(k>0&&k<1?at(l(120,520,k),262,R(-26,-14,52,12,WD)+rep(9,i=>N(-22+i*5.5,-2,-22+i*5.5,16,'#cfd8de',2))):'')+D(g,gas(610,PO)+P('M593 112Q560 90 556 0','none','#4b5a66',6),40,0)+
+ (w>0?P(`M130 285H${x}`,'none','#dfe7ec',11,'stroke-dasharray="4 2"'):'')+(e>1.03&&!w?C(130,284,14,VOID):'')+(k>=1&&g?(on?E(x,285,10+8*c(e),5,'#fff0b0')+glow(x,280,6+8*c(e),'#bfe6ff')+P(`M${x-26} 226L${x-38} 284H${x+38}L${x+26} 226z`,'#9fe3ff','none',0,'opacity=".22"'):'')+at(x,272,DP(24,P('M-4 -112L-76 -146','none','#39444c',24)+P('M-74 -145Q-120 -170 -128 -270','none','#4b5a66',7))+RD(0,P('M-9 -40L-15 -78H15L9 -40z','#e39bb0')+R(-13,-90,26,12,CU)+R(-16,-130,32,40,DK)+R(-7,-178,14,48,DK)+P('M-3.5 -40h7v31l-3.5 9l-3.5 -9z',SV)),-14)+(e>=1?N(x+12,278,x+180,196,'#c3ced6',8):''):'')});
 add('spot','Spot welding',1,'metal-joining','spot','a car body panel',['Filler rod','Flux'],[
 pl('Overlap the sheets',320,200,'Lay one piece of sheet metal over the other.','Two **sheets** of metal are overlapped.',{a:1,w:'sheets?|overlap'}),
 mv('Copper electrodes',[[320,110],[320,166]],'Squeeze the sheets together from both sides.','Two **copper electrodes** squeeze the sheets together.',{w:'copper|electrode'}),
@@ -170,7 +176,7 @@ mv('Brass filler rod',[[520,150],[424,246]],'Touch this to the joint.','A **bras
 mv('Clean off the flux',[[290,214],[460,214]],'Remove what is left over so it does not corrode the joint.','Leftover **flux is cleaned off**.',{w:'(clean|wash|remov)\\w*( \\w+){0,4} flux|flux( \\w+){0,4} (clean|wash|remov)'})
 ],([k,x,h,b,q],t)=>{const hh=h>0&&b<1?c(h):0,col=ST;return R(110,314,60,32,DK)+R(330,314,60,32,DK)+R(90,270,330,44,col)+R(300,216,240,44,CU)+(hh?O(hh*.75,RAW(180,270,240,44,'#ff5a24')+RAW(300,216,160,44,'#ff7a34'))+aura(350,266,130,hh*.6):'')+R(300,260,120,10,VOID)+(b>0?R(420-120*S(b,.4,1),260,120*S(b,.4,1),10,'#ffcf5a')+P('M420 246q0 14 14 14h-14z','#ffcf5a'):'')+
  (k<1?rep(6,i=>310+i*24>l(290,460,k)?E(310+i*24,216,12,4,'#8a4a22'):''):'')+(k>0&&k<1?R(l(290,460,k)-22,196,44,16,'#d9b45a','rx="3"'):'')+(x>0?(()=>{const a=l(460,290,x);return R(a,210,(q>0?0:460-a),7,'#7fd68a')+(q>0?R(l(290,460,q),210,460-l(290,460,q),7,'#7fd68a'):'')+(x<1?N(a,206,a+40,140,'#cf9558',9):'')})():'')+(q>0&&q<1?R(l(290,460,q)-20,192,40,16,'#9fe3ff','rx="4"'):'')+
- (h>0&&b<1?P(`M200 346Q${230+Math.sin(t*20)*5} 320 250 ${314+Math.sin(t*31)*4}Q262 330 280 346z`,'#5fb6ff','none',0,'opacity=".8"')+rays(180,262,150,t):'')+(h>=1&&b<1?N(l(520,424,b),l(150,246,b),l(520,424,b)+90,l(150,246,b)-100,'#ffcf5a',10):'')+(b>.4&&b<1?arr(396,264,90,'#fff'):'')+R(200,340,80,12,DK)});
+ (h>0&&b<1?P(`M212 326Q250 ${352+Math.sin(t*20)*3} ${318+Math.sin(t*31)*8} 318Q262 ${316+Math.sin(t*26)*2} 206 314z`,'#5fb6ff','none',0,'opacity=".8"')+P('M210 324Q236 332 262 320Q236 317 207 316z','#d9f1ff','none',0)+rays(180,262,150,t):'')+(h>=1&&b<1?N(l(520,424,b),l(150,246,b),l(520,424,b)+90,l(150,246,b)-100,'#ffcf5a',10):'')+(b>.4&&b<1?arr(396,264,90,'#fff'):'')+`<g data-z="24">`+DP(24,R(-10,322,72,24,DK)+R(30,316,12,8,'#e5484d'))+DP(9,P('M60 334H176L200 324','none','#c3ced6',8))+DP(18,P('M190 318L208 311L215 328L197 336z',CU))+'</g>'});
 add('solder','Soft soldering',1,'metal-joining',0,'a soldered circuit board',['Wire electrode','Inert gas'],[
 mv('Clean the joint',[[250,262],[390,262]],'Get rid of grease and dirt first.','The parts are **cleaned** so they are free of grease.',{a:1,w:'clean|degreas'}),
 pl('Flux',320,270,'Add what stops oxide forming as it heats.','**Flux** stops oxide forming and helps the solder flow. It can be inside the solder.',{w:'flux'}),
@@ -193,18 +199,26 @@ tp('Pull the pin',[[500,150]],'Squeeze until the tail expands and the pin snaps.
  D(r,RD(320,P(`M292 176H348V190H334V236Q${334+24*u} 248 334 ${l(306,262,u)}H306Q${306-24*u} 248 306 236V190H292z`,ZN),1)+(s<1?at(0,-90*s,R(314,40,12,l(260,222,u),SV)):'')+C(320,l(308,266,u),15,SV))+(d>=1&&g?D(g*(1-s*.0),at(0,-90*s,RD(320,P('M284 92H356V174H284z',DK))+DP(40,P(`M356 100L520 ${l(110,130,p)}V${l(134,154,p)}L356 140z`,'#e5484d')+P(`M356 150L520 ${l(210,176,p)}V${l(234,200,p)}L356 174z`,'#b93338')))):'')});
 // ---------- cutting metal
 add('turning','Turning on a lathe',2,'wasting','turning','a round shaft',['Milling cutter','Vacuum bed'],[
-pl('Three jaw chuck',190,190,'Grip the round bar at one end.','Round bar is held in a **three jaw chuck**.',{w:'chuck'}),
+pl('Three jaw chuck',190,190,'Grip the round bar at one end.','The bar is clamped in a **three jaw chuck**.',{w:'chuck'}),
 mv('Tailstock',[[590,190],[520,190]],'Support the far end of the bar.','The **tailstock** supports long work.',{w:'tailstock'}),
 hd('Spindle speed',90,190,'Speed',['Too slow. The finish is rough.'],['Too fast for this diameter. The tool has overheated.'],'Start the work spinning at the right rate for this bar.','The work **spins**. Speed depends on the **diameter** and **material**.',{w:'speed|spin|rotat'}),
 mv('Cutting tool',[[500,250],[190,250]],'Take a steady cut along the bar.','The **cutting tool** does not spin. It moves along the work.',{sp:[25,150],fast:'Too fast. The surface is torn and rough.',slow:'Too slow. The tool is rubbing, not cutting.',w:'cutting tool|cutter|\\btool\\b'})
-],([k,s,h,q],t)=>{const x=l(500,190,q),a=h>0?t*1100*c(h):0,on=q>0&&q<1;return R(20,90,70,256,DK)+chuck(90,190,60,a)+tag(56,82,'Headstock')+(k>0?tag(116,118,'Chuck'):'')+R(20,316,590,30,DK)+D(k,R(134,136,x-134,108,ST)+R(x,154,510-x,72,ST)+(h>0?rep(5,i=>N(120,140+((i/5+t*3)%1)*100,x,140+((i/5+t*3)%1)*100,'#0002',3)):'')+R(134,120,26,18,DK)+R(134,242,26,18,DK),-60,0)+at(l(70,0,s),0,P('M508 178L540 190L508 202z',SV)+R(540,160,70,60,DK)+R(556,220,44,96,DK)+(s>0?tag(570,152,'Tailstock'):''))+
- (h>=1?R(x-16,270,60,46,DK)+P(`M${x-4} 226h18l14 44h-32z`,'#ffd23f')+(on?P(`M${x-6} 226q-34 -14 -26 ${18+Math.sin(t*14)*6}q14 14 0 30`,'none','#e6edf1',4):''):'')});
-add('milling','Milling',2,'wasting','milling','a metal block with a slot',['Three jaw chuck','Tailstock'],[
+],([k,s,h,q],t)=>{const x=l(500,190,q),a=h>0?t*1100*c(h):0,on=q>0&&q<1,jaw=l(-16,0,k);return R(20,90,70,256,DK)+R(90,104,34,172,SV)+(a?rep(5,i=>RAW(90,104+((i/5+a/900)%1)*172,34,3,'#0004')):'')+tag(56,82,'Headstock')+(k>0?tag(120,96,'Chuck'):'')+R(20,316,600,30,DK)+D(k,R(130,136,x-130,108,ST)+R(x,154,510-x,72,ST)+(h>0?rep(5,i=>N(130,140+((i/5+t*3)%1)*100,x,140+((i/5+t*3)%1)*100,'#0002',3)):''),60,0)+
+ // stepped jaws close on the outside of the bar
+ at(0,jaw,P('M124 110H148V122H168V136H124z',ST))+at(0,-jaw,P('M124 270H148V258H168V244H124z',ST))+
+ // the point of the centre goes in the end of the bar
+ at(l(70,0,s),0,P('M540 177L508 190L540 203z',SV)+R(540,172,26,36,SV)+P('M562 150H612V222H606V316H562z',DK)+R(612,164,10,52,ST)+(s>0?tag(576,142,'Tailstock'):''))+
+ (h>=1?R(x-24,290,74,26,DK)+R(x-6,262,44,28,ST)+P(`M${x+2} 262V240L${x+20} 232V262z`,DK)+P(`M${x-4} 226L${x+15} 230L${x+18} 242L${x+1} 247z`,'#ffd23f')+(on?P(`M${x-6} 226q-34 -14 -26 ${18+Math.sin(t*14)*6}q14 14 0 30`,'none','#e6edf1',4):''):'')});
+add('milling','Milling',2,'wasting','milling','a metal block with a step cut in it',['Three jaw chuck','Tailstock'],[
 pl('Clamp the work',150,270,'Fix the metal so it cannot move.','The work is **clamped** to the table.',{w:'clamp|vice'}),
 pl('Milling cutter',320,120,'Fit the tool that will spin.','A **milling cutter** is fitted.',{w:'cutter'}),
 hd('Spin the cutter',320,60,'Speed',['Too slow. It is chipping the edge.'],['Too fast. The cutter has burnt out.'],'Unlike a lathe, the tool is the part that turns.','The **cutter spins**.',{w:'spin|rotat'}),
-mv('Table feed',[[170,330],[470,330]],'Move the work past the tool at a steady rate.','The **table** moves the work past it to cut slots, flat faces and pockets.',{a:1,sp:[25,150],fast:'Too fast. The cutter snapped.',slow:'Too slow. It is rubbing, not cutting.',w:'table|feed|move'})
-],([k,m,h,q],t)=>{const x=l(-145,205,q),on=q>0&&q<1,cut=c(q*1.0),edge=320-x;return R(200,0,240,44,DK)+at(x,0,R(110,306,360,26,ST)+D(k,(()=>{const e=Math.min(430,Math.max(150,edge-30));return e>=430?R(150,222,280,84,ST):(e>151?R(150,222,e-150,84,ST):'')+R(e,258,430-e,48,ST)})()+R(126,264,24,42,DK)+R(430,264,24,42,DK)))+R(60,332,520,14,DK)+R(294,44,52,50,DK)+D(m,R(290,94,60,164,SV)+rep(5,i=>{const z=((i/5+(h>0?t*4*c(h):0))%1);return N(290+z*60,130,290+((z+.3)%1)*60,258,'#0005',4)}))+(on?rep(10,i=>{const z=(t*2+i/10)%1;return R(352+z*80,240-Math.sin(z*3.1)*60,9,4,'#e6edf1')}):'')});
+mv('Table feed',[[170,319],[405,319]],'Move the work past the tool at a steady rate.','The **table** moves the work past it to cut slots, flat faces and pockets.',{a:1,sp:[25,150],fast:'Too fast. The cutter snapped.',slow:'Too slow. It is rubbing, not cutting.',w:'table|feed|move'})
+],([k,m,h,q],t)=>{const x=l(-145,90,q),on=q>0&&q<1,e=Math.min(430,290-x),jaw=l(16,0,k);return R(200,0,240,44,DK)+R(60,332,520,14,DK)+
+ at(x,0,R(100,306,390,26,ST)+R(110,292,360,14,DK)+
+  // the piece is as wide as the cutter, so one pass faces it down to a step
+  D(k,DP(56,e>=430?R(150,222,280,70,ST):R(150,222,e-150,70,ST)+R(e,258,430-e,34,ST)))+R(110,264,40,28,DK)+at(jaw,0,R(430,264,30,28,DK))+R(460,273,42+jaw,10,SV)+R(500+jaw,262,8,32,ST))+
+ P('M274 44H366L352 78H288z',SV)+D(m,R(304,96,32,56,SV)+mill(320,150,258,30,h>0?t*9*c(h):0))+R(294,78,52,20,SV)+(on?rep(10,i=>{const z=(t*2+i/10)%1;return R(352+z*80,240-Math.sin(z*3.1)*60,9,4,'#e6edf1')}):'')});
 add('laser','Laser cutting',2,'wasting','laser','an engraved plywood coaster',['Steel blades','Milling cutter'],[
 pl('CAD drawing',116,140,'Draw it. One colour to cut, another to engrave.','The design is drawn in **CAD**, with one colour for cutting and another for engraving.',{w:'cad|draw|file|design'}),
 hd('Power and speed',116,262,'Power',['Too low. The beam will not get through.'],['Too high. The edges will scorch.'],'Set the machine for this material and thickness.','**Power and speed** are set to suit the material and its thickness.',{a:1,w:'power|speed|setting'}),
@@ -249,7 +263,7 @@ mv('Tenon',[[230,150],[130,150]],'Saw the other piece to leave a tongue.','A ton
 mv('Glue',[[150,200],[240,200]],'Brush this on before you join them.','**Glue** is applied.',{a:1,w:'glue|adhesive|pva'}),
 mv('Slide together',[[190,200],[440,200]],'Fit the tongue in the slot.','The **tenon fits into the mortise**. The joint is very strong in shear.',{w:'fits?|slid|insert|push|into'})
 ],([g,m,n,u,s],t)=>{const x=l(0,250,s);return R(400,40,110,306,WH)+(g>0&&!s?N(412,140,412,l(140,260,g),'#fff',2)+N(470,140,470,l(140,260,g),'#fff',2):'')+(g>0&&g<1?at(442,l(130,270,g),R(-60,-9,120,18,WD)+R(-10,-20,34,40,WH)):'')+(m>0?R(400,164,l(0,92,m),72,'#2a1b0e'):'')+(m>0&&m<1?at(l(400,480,m)+4,200-Math.abs(Math.sin(t*9))*8,R(-60,-8,70,16,SV)+R(-120,-13,62,26,'#c9702b')):'')+
- at(x,0,P(`M30 130H${f(l(240,150,n))}V164H240V236H${f(l(240,150,n))}V270H30z`,WD)+(n>0&&n<1?R(l(230,130,n),112,16,70,SV)+R(l(230,130,n)-6,70,28,44,WH):'')+(u>0?R(150,164,l(0,90,u),5,'#fff8e0')+R(150,231,l(0,90,u),5,'#fff8e0'):'')+(u>0&&u<1?N(l(150,240,u),164,l(150,240,u)+36,100,'#c9702b',9):''))+R(400,40,s>0?0:0,0,WH)+(s>.4?R(400,164,l(0,90,(s-.4)/.6)*0,0,WD):'')});
+ at(x,0,P(`M30 130H${f(l(240,150,n))}V164H240V236H${f(l(240,150,n))}V270H30z`,WD)+(n>0&&n<1?at(l(236,146,n),Math.sin(t*9)*12,`<g data-z="6">`+DP(4,P('M0 96'+rep(13,i=>`L-6 ${100+i*10}L0 ${106+i*10}`)+'H34V96z',ST))+DP(10,R(30,92,9,136,CU)+P('M-6 96V62Q-8 44 8 42H36Q46 44 42 62V96zM8 58V80H28V58z',WH,'none',0,'fill-rule="evenodd"'))+'</g>'):'')+(u>0?R(150,164,l(0,90,u),5,'#fff8e0')+R(150,231,l(0,90,u),5,'#fff8e0'):'')+(u>0&&u<1?N(l(150,240,u),164,l(150,240,u)+36,100,'#c9702b',9):''))+R(400,40,s>0?0:0,0,WH)+(s>.4?R(400,164,l(0,90,(s-.4)/.6)*0,0,WD):'')});
 // ---------- forming polymers
 add('vacuum','Vacuum forming',4,'polymer-processes','vacuum','a food tray',['Parison','Granules'],[
 pl('Mould',320,290,'Put the shape on the bed. It needs a draft angle, vent holes and no undercuts.','A **mould** with a draft angle, rounded edges, vent holes and no undercuts goes on the bed.',{w:'mould'}),
@@ -303,7 +317,7 @@ pl('Water cooling',530,222,'Set the shape quickly.','It is **cooled** quickly in
 mv('Cut to length',[[606,150],[606,250]],'It never stops coming. Slice it.','It runs non-stop, so it is **cut to length**.',{w:'cut|length|continuous'})
 ],([g,s,h,d,o,w,q],t)=>{const a=c(s)*360+(d>0&&q<1?t*70:0),z=c(d),run=(d>0?t*30:0)+s*60,len=q>.55?232:l(0,w>0?268:168,z);return R(100,128,20,50,DK)+R(90,264,250,82,DK)+P('M60 34H160L130 130H90z',DK)+P('M70 40H150L126 118H94z',VOID)+(g?D(g,clip('mk9','M70 40H150L126 118H94z',rep(26,i=>C(78+((i*29)%66),50+((i*17)%64),5,i%2?'#7cc3ff':'#2f87d6')))):'')+R(70,176,300,78,ST)+R(80,190,290,50,VOID)+
  (s>0&&h<1?rep(34,i=>{const x=92+i*8;return x<92+276*c(s)?C(x,198+(i*17)%36,4.5,i%2?'#7cc3ff':'#2f87d6'):''}):'')+(h>0?R(90,192,280,46,h>1.03?'#a8743a':PO,`opacity="${f(c(h))}"`):'')+R(60,208,280,14,SV)+rep(12,i=>P(`M${84+((i*22+run)%264)} 194l12 42`,'none','#d5dee5',6))+gear(50,215,34,a,'#ffd23f',6)+rep(6,i=>R(150+i*34,162,22,12,h>0?'#ff5a3a':'#7a3a2f'))+
- R(370,170,30,90,DK)+R(368,203,34,24,VOID)+(o?D(o,R(438,254,16,92,DK)+gear(424,239,13,a,'#c3ced6',4)+gear(464,239,13,a,'#c3ced6',4)+gear(424,191,13,-a,'#c3ced6',4)+gear(464,191,13,-a,'#c3ced6',4),0,40):'')+
+ R(370,170,30,90,DK)+R(368,203,34,24,VOID)+(o?D(o,R(438,254,16,92,DK)+gear(424,239,13,a,'#c3ced6',1)+gear(464,239,13,a,'#c3ced6',1)+gear(424,191,13,-a,'#c3ced6',1)+gear(464,191,13,-a,'#c3ced6',1),0,40):'')+
  D(w,R(488,178,96,76,'#5fb6ee55','stroke="#9fe3ff" stroke-width="3"')+R(498,256,14,90,DK)+R(560,256,14,90,DK)+rep(4,i=>C(500+i*22,246-((t*30+i*8)%56),3,'#9fe3ff')),0,50)+(z>0?RAW(372,205,len,20,PO)+RAW(372,209,len,4,'#fff6')+(q>.55?at((q-.55)*30,(q-.55)*90,RAW(610,205,60,20,PO)+RAW(610,209,60,4,'#fff6')):''):'')+(q>0&&q<1?R(600,l(80,180,q),16,70,SV)+P(`M600 ${f(l(150,250,q))}l8 14l8 -14z`,SV):'')});
 add('linebend','Line bending',4,'polymer-processes',0,'an acrylic menu holder',['Parison','Mould release'],[
 pl('Acrylic sheet',320,226,'Lay the material over the hot wire, with the bend line above it.','An **acrylic sheet** is marked and laid over the heater.',{a:1,w:'acrylic|sheet|thermoplastic'}),
@@ -363,7 +377,7 @@ pl('Fluidised powder',430,290,'Blow air through the tank so it acts like a liqui
 mv('Dip',[[120,150],[290,66],[430,80],[430,220]],'Lower the hot metal in.','The hot metal is **dipped** in, and the powder melts onto it.',{w:'dip'}),
 mv('Lift and cool',[[430,220],[430,110]],'Take it out so the coat sets.','It is lifted out and **cools**, so the polymer goes solid.',{w:'cool|solid|set'})
 ],([h,p,d,k],t)=>{let x,y;if(d<=.35){x=l(120,290,d/.35);y=l(150,66,d/.35)}else if(d<.7){x=l(290,430,(d-.35)/.35);y=l(66,80,(d-.35)/.35)}else{x=430;y=l(80,220,(d-.7)/.3)}y-=110*c(k);const co=d>.72?c((d-.72)/.28):0;const pl2=q=>P('M-7 -60V0Q-26 20 -22 96M7 -60V0Q26 20 22 96','none',q,1);
- return R(60,290,120,56,DK)+(h>0&&d<.1?rays(70,286,100,t):'')+R(66,282,108,8,h>0?'#ff5a3a':'#7a3a2f')+at(x,y,P('M0 -96V-70','none','#c3ced6',4)+P('M-8 -70L0 -30L8 -70M0 -30Q-24 0 -20 86M0 -30Q24 0 20 86','none',k>0?steel:heatc(c(h)*.6),13,'stroke-linecap="round"')+(co>0?clip('mke',`M-60 ${f(l(90,-4,co))}H60V120H-60z`,P('M0 -30Q-24 0 -20 86M0 -30Q24 0 20 86','none','#e5484d',21,'stroke-linecap="round"')):''))+R(330,210,200,8,p?'#0000':'#0000')+(p?D(p,R(336,206,188,130,'#c9595d','opacity=".88"')+rep(26,i=>C(344+(i*43)%172,332-((t*46+i*19)%122),3.5,'#ffb0b3')),0,40):'')+P('M330 190V340H530V190','none','#c3ced6',7)+(p?arr(380,372,180,'#9fe3ff')+arr(480,372,180,'#9fe3ff'):'')});
+ return R(60,290,120,56,DK)+(h>0&&d<.1?rays(70,286,100,t):'')+R(66,282,108,8,h>0?'#ff5a3a':'#7a3a2f')+at(x,y,P('M0 -96V-70','none','#c3ced6',4)+P('M-8 -70L0 -30L8 -70M0 -30Q-24 0 -20 86M0 -30Q24 0 20 86','none',k>0?steel:mix(steel,'#d3a03a',c(h)*.85),13,'stroke-linecap="round"')+(co>0?clip('mke',`M-60 ${f(l(90,-4,co))}H60V120H-60z`,P('M0 -30Q-24 0 -20 86M0 -30Q24 0 20 86','none','#e5484d',21,'stroke-linecap="round"')):''))+R(330,210,200,8,p?'#0000':'#0000')+(p?D(p,R(336,206,188,130,'#c9595d','opacity=".88"')+rep(26,i=>C(344+(i*43)%172,332-((t*46+i*19)%122),3.5,'#ffb0b3')),0,40):'')+P('M330 190V340H530V190','none','#c3ced6',7)+(p?arr(380,372,180,'#9fe3ff')+arr(480,372,180,'#9fe3ff'):'')});
 // ---------- printing and card
 add('screen','Screen printing',6,'printing','screenprint','a printed poster',['Blanket cylinder','Anilox roller'],[
 pl('Paper or fabric',320,300,'Lay down what you are printing on.','**Paper** or fabric is laid flat.',{a:1,w:'paper|fabric|shirt|poster'}),
@@ -378,8 +392,8 @@ pl('Water',120,160,'Damp the areas that should stay blank.','**Water** covers th
 pl('Oil ink',250,30,'Add what sticks to the image only. It repels the last one.','**Oil based ink** sticks only to the image, because oil and water repel.',{w:'oil|repel'}),
 pl('Blanket',320,214,'Fit the rubber cylinder that picks up the image.','The image moves to a rubber **blanket**.',{w:'blanket'}),
 mv('Run the paper',[[120,284],[520,284]],'Feed it through to pick up the print.','The blanket prints it on **paper**. Set-up is dear, so it suits **high volume**.',{w:'paper|volume'})
-],([p,w,o,b,r],t)=>{const a=(r>0?c(r)*620:o>0?t*30:0),x=l(-230,170,r);return RAW(56,6,470,340,'#24343f','stroke="#0a141b" stroke-width="3"')+N(58,9,524,9,'#fff4',3)+rep(4,i=>C(i%2?508:74,i<2?26:326,6,'#7f929e'))+C(320,346,54,ST)+gear(320,344,54,a,'#93a3b0',12)+(b?D(b,gear(320,222,58,-a,'#4a5a68',1)+C(320,222,58,'none','stroke="#2f87d6" stroke-width="7"')+(o>0?at(320,222,P('M-58 0A58 58 0 0 1 -29 -50M58 0A58 58 0 0 1 29 50','none','#e23d8b',7),-a):''),50,0):'')+gear(240,122,p?56:50,a,'#7b8a95',1)+(p?D(p,C(240,122,56,'none','stroke="#e6edf1" stroke-width="7"')+(o>0?at(240,122,P('M-56 0A56 56 0 0 1 -28 -48M56 0A56 56 0 0 1 28 48','none','#e23d8b',7),a):'')):'')+
- (w?D(w,gear(150,150,30,-a*2,'#5fb6ee',6)+gear(98,178,24,a*2,'#3f8fcf',6)+rep(3,i=>C(80+i*12,216+((t*20+i*7)%16),3,'#9fe3ff')),-40,0):'')+(o?D(o,gear(256,38,26,-a*2,'#e23d8b',6)+gear(306,22,22,a*2,'#a62a66',6)):'')+R(x-70,282,300,7,'#f4f1ea')+(r>0?rep(8,i=>{const X=x+214-i*34;return X>324&&X<640&&X>x-66?R(X-14,279,22,4,'#e23d8b'):''}):'')});
+],([p,w,o,b,r],t)=>{const a=(r>0?c(r)*620:o>0?t*30:0),x=l(-230,170,r);return RAW(56,6,470,340,'#24343f','stroke="#0a141b" stroke-width="3"')+N(58,9,524,9,'#fff4',3)+rep(4,i=>C(i%2?508:74,i<2?26:326,6,'#7f929e'))+C(320,346,54,ST)+gear(320,344,54,a,'#93a3b0',1)+(b?D(b,gear(320,222,58,-a,'#4a5a68',1)+C(320,222,58,'none','stroke="#2f87d6" stroke-width="7"')+(o>0?at(320,222,P('M-58 0A58 58 0 0 1 -29 -50M58 0A58 58 0 0 1 29 50','none','#e23d8b',1),-a):''),50,0):'')+gear(240,122,p?56:50,a,'#7b8a95',1)+(p?D(p,C(240,122,56,'none','stroke="#e6edf1" stroke-width="7"')+(o>0?at(240,122,P('M-56 0A56 56 0 0 1 -28 -48M56 0A56 56 0 0 1 28 48','none','#e23d8b',7),a):'')):'')+
+ (w?D(w,gear(150,150,30,-a*2,'#5fb6ee',1)+gear(98,178,24,a*2,'#3f8fcf',1)+rep(3,i=>C(80+i*12,216+((t*20+i*7)%16),3,'#9fe3ff')),-40,0):'')+(o?D(o,gear(256,38,26,-a*2,'#e23d8b',1)+gear(306,22,22,a*2,'#a62a66',1)):'')+R(x-70,282,300,7,'#f4f1ea')+(r>0?rep(8,i=>{const X=x+214-i*34;return X>324&&X<640&&X>x-66?R(X-14,279,22,4,'#e23d8b'):''}):'')});
 add('diecut','Die cutting',6,'card-forming',0,'a carton net',['Laser beam','Squeegee'],[
 pl('Steel blades',210,170,'Fit the sharp rules that cut the outline.','Steel **blades** in a **plywood base** cut the outline.',{w:'blade|steel|cut'}),
 pl('Creasing rules',320,170,'Fit the blunt rules that crush the fold lines.','Blunt rules **crease** the folds, so fibres are crushed and not cut.',{w:'creas'}),
@@ -541,6 +555,126 @@ diecut:`1|Steel blades|Cut the outline.
 5|Press|Pushes the die through the card.`};
 // the photo behind each drawing: the machine or place the process really happens in
 const BACK={sandcast:'sandcast',diecast:'diecast',investment:'sandcast',dropforge:'forgehammer',pressform:'pressform',spinning:'schoollathe',deepdraw:'deeppress',mig:'mig',tig:'tig',spot:'spot',braze:'brazing',solder:'solderbench',rivet:'assembly',turning:'schoollathe',milling:'milling',laser:'laser',steambend:'steambend',laminate:'lamination',vacbag:'cncrouter',mortise:'woodturning',vacuum:'vacuum',injection:'moulders',blow:'blow',rotational:'rotational',extrusion:'extrusion',linebend:'assembly',compression:'compression',layup:'grp',galvanise:'galv',electroplate:'galv',anodise:'galv',powdercoat:'powder',dipcoat:'powder',screen:'screenprint',litho:'offset',diecut:'offset'};
+// what each step is called on screen: the action, with the keyword in it. The short name stays as the key, so old saves still load. 'job/Name' is for one process only
+const NAME={},nm=(k,id)=>NAME[id+'/'+k]||NAME[k]||k;
+`Pattern|Place half the pattern
+Wax pattern|Hang up the wax pattern
+Drag|Fit the drag
+Green sand|Pack in green sand
+Cope|Fit and pack the cope
+Runner|Cut the runner
+Riser|Cut the riser
+Molten metal|Pour in the molten metal
+Ladle|Ladle in the metal
+Ejector pins|Push out with ejector pins
+Ceramic slurry|Dip in ceramic slurry
+Lower die|Place on the lower die
+Upper die|Drop the upper die
+Billet|Load the billet
+Die|Fit the die
+extrusion/Die|Push through the die
+Sheet metal|Lay on the sheet metal
+Blank|Lay on the blank
+Blank holder|Clamp with the blank holder
+Punch|Press with the punch
+Former|Fit the former
+steambend/Former|Bend round the former
+Female former|Fit a female former
+Metal disc|Place the metal disc
+Tailstock|Support with the tailstock
+spinning/Tailstock|Clamp with the tailstock
+Roller tool|Press with the roller tool
+Earth clamp|Attach the earth clamp
+Inert gas|Turn on the inert gas
+Argon gas|Turn on the argon gas
+Wire electrode|Weld with the wire electrode
+Tungsten electrode|Strike the tungsten electrode
+Filler rod|Feed in the filler rod
+Capillary action|Fill by capillary action
+Copper electrodes|Squeeze with copper electrodes
+Current|Switch on the current
+Flux|Add the flux
+galvanise/Flux|Dip in flux
+Brass filler rod|Feed in the brass filler rod
+Solder|Feed in the solder
+Drill|Drill the hole
+Pop rivet|Insert the pop rivet
+Rivet gun|Fit the rivet gun
+Three jaw chuck|Clamp in the three jaw chuck
+Spindle speed|Set the spindle speed
+Cutting tool|Feed in the cutting tool
+Milling cutter|Fit the milling cutter
+Vacuum bed|Hold on a vacuum bed
+Table feed|Feed the table along
+CAD drawing|Draw it in CAD
+Power and speed|Set the power and speed
+Plywood|Load the plywood
+Steel blades|Fit the steel blades
+Laser beam|Fire the laser beam
+Straight grained wood|Load straight grained wood
+Steam|Steam the wood
+Clamps|Hold with clamps
+Veneers|Stack the veneers
+PVA|Spread the PVA
+Wax or tape|Cover with wax or tape
+Glue|Spread the glue
+Dowels|Fit the dowels
+One part mould|Set up a one part mould
+Glued laminates|Lay on the glued laminates
+Polythene bag|Seal in a polythene bag
+Vacuum pump|Turn on the vacuum pump
+Marking gauge|Mark with a marking gauge
+Mortise|Chop the mortise
+Tenon|Saw the tenon
+Mould|Place the mould
+Thermoplastic sheet|Load the thermoplastic sheet
+Clamp|Clamp the sheet
+Heater|Soften with the heater
+Trim|Trim the waste
+Parison|Extrude the parison
+Granules|Load the granules
+Heaters and screw|Melt with heaters and screw
+Ram|Inject with the ram
+Gel coat|Brush on the gel coat
+Polymer powder|Load the polymer powder
+Oven|Heat in the oven
+Screw|Turn the screw
+Heaters|Melt with the heaters
+Rollers|Support on rollers
+Water cooling|Cool with water
+Charge|Load the charge
+Thermoset charge|Load the thermoset charge
+Cross-links|Cure to form cross-links
+Acrylic sheet|Lay on the acrylic sheet
+Strip heater|Soften with the strip heater
+Mould release|Wipe on mould release
+Release agent|Wipe on release agent
+Glass fibre matting|Lay in glass fibre matting
+Resin and hardener|Work in resin and hardener
+Roller|Roll out the air bubbles
+Molten zinc|Dip in molten zinc
+Electrolyte|Fill with electrolyte
+Acid electrolyte|Fill with acid electrolyte
+Dye|Dip in the dye
+Cathode|Connect the cathode
+Anode|Connect the anode
+Charged powder|Spray the charged powder
+Cellulose paint|Spray cellulose paint
+Static charge|Give it a static charge
+Fluidised powder|Blow air to fluidise the powder
+Paper or fabric|Lay out paper or fabric
+Mesh and stencil|Fit the mesh and stencil
+Ink|Pour on the ink
+Squeegee|Pull the squeegee
+Blanket cylinder|Ink the blanket cylinder
+Anilox roller|Ink the anilox roller
+Plate|Fit the plate
+Water|Damp with water
+Oil ink|Roll on the oil ink
+Blanket|Fit the blanket
+Creasing rules|Fit the creasing rules
+Ejection rubbers|Fit the ejection rubbers
+Card|Feed in the card`.split('\n').forEach(x=>{const [k,v]=x.split('|');NAME[k]=v});
 // ---------- styles (tiles, buttons and tabs come from the site)
 const CSS=`.mkj{display:grid;gap:12px 20px;grid-template:"h h" auto "q t" auto "g t" auto "g s" 1fr/minmax(0,max(560px,calc((100vh - 300px)*1.6))) minmax(320px,1fr)}
 .mkh{grid-area:h;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}.mkh h2{font-size:34px;font-weight:300;flex:1 1 240px}.mkseg{display:flex}.mkseg button{background:#ffffff1f}.mkseg button[aria-pressed=true]{background:var(--acc)}
@@ -625,19 +759,19 @@ function job(host,id,opt={}){css();const j=T.find(x=>x.id===id);if(!j)return hub
  const say=(m,c='')=>{q.className='mkq '+(c&&'mk'+c);q.querySelector('.f').textContent=m};
  const how=s=>s.y==='place'?'Put it in the marked space.':s.y==='move'?(s.sp?(s.sp[1]>=2000?'Drag the ring along the line, quickly.':'Drag the ring along the line. Keep the speed in the white band.'):'Drag the ring along the line.'):s.y==='hold'?'Press and hold. Let go on the line in the white band.':`Tap the ring${(s.n||s.pts.length)>1?` ${s.n||s.pts.length} times`:''}.`;
  const ask=()=>{const s=j.steps[i];q.querySelector('.d').textContent=mem&&wrongs<2&&!armed?`Step ${i+1} of ${N_}. What comes next?`:s.d;$('.left').textContent=i<N_?`${N_-i} ${N_-i===1?'step':'steps'} left`:''};
- const deal=()=>{tell();const rest=j.steps.slice(i).map(s=>s.k);tray.innerHTML=cards.filter(k=>rest.includes(k)||j.x.includes(k)).map(k=>`<button data-k="${esc(k)}" aria-pressed="${armed&&j.steps[i].k===k}">${esc(k)}</button>`).join('')};
+ const deal=()=>{tell();const rest=j.steps.slice(i).map(s=>s.k);tray.innerHTML=cards.filter(k=>rest.includes(k)||j.x.includes(k)).map(k=>`<button data-k="${esc(k)}" aria-pressed="${armed&&j.steps[i].k===k}">${esc(nm(k,id))}</button>`).join('')};
  const arm=()=>{level();armed=true;raw=prog=taps=time=spd=0;stage.classList.add('arm');ask();for(const b of tray.children)b.setAttribute('aria-pressed',b.dataset.k===j.steps[i].k);say(how(j.steps[i]));svg.focus({preventScroll:true})};
  const pick=k=>{if(done)return false;if(lock){next=k;return false}const s=j.steps[i];if(armed)return k===s.k;if(k===s.k){arm();return true}
-  slip[i]++;wrongs++;const later=j.steps.findIndex((x,n)=>n>i&&x.k===k);ask();say(`${k}: ${W[k]||''} ${later<0?'Not used in this process.':'Not yet.'}`,'bad');const b=[...tray.children].find(x=>x.dataset.k===k);b?.classList.remove('no');void b?.offsetWidth;b?.classList.add('no');return false};
+  slip[i]++;wrongs++;const later=j.steps.findIndex((x,n)=>n>i&&x.k===k);ask();say(`${nm(k,id)}: ${W[k]||''} ${later<0?'Not used in this process.':'Not yet.'}`,'bad');const b=[...tray.children].find(x=>x.dataset.k===k);b?.classList.remove('no');void b?.offsetWidth;b?.classList.add('no');return false};
  const fault=m=>{SFX.bad();slip[i]++;log.push([j.steps[i].k,m]);say(m+' Try again.','bad');stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');held=false;lock=1;next=null;setTimeout(()=>{goal[i]=0;v[i]=0;raw=prog=taps=time=spd=0;lock=0;next=null},1100)};
  const kit=(PARTS[id]||'').split('\n').filter(Boolean).map(x=>x.split('|')),tell=()=>{const n=$('.mkn');if(!n)return;const a=kit.filter(x=>!mem||+x[0]<=i);n.hidden=!a.length;n.querySelector('dl').innerHTML=a.map(x=>`<dt>${esc(x[1])}</dt><dd>${esc(x[2])}</dd>`).join('')};
  const line=s=>{const li=document.createElement('li');li.innerHTML=md(s.m)+(s.a?' '+TAG:'');ol.append(li)};
  const end=s=>s.y==='move'?s.path.at(-1):s.y==='tap'?s.pts.at(-1):[s.x,s.Y];
- const win=a=>{const s=j.steps[i],good=s.y==='hold'?Math.abs(raw-1)<=.05:s.sp?a>=s.sp[0]*1.35&&a<=s.sp[1]*.8:false,best=good&&!slip[i];if(best)perf.push(i);SFX[best?'perfect':s.y==='place'?'put':'ok']();goal[i]=1;held=false;armed=false;lock=1;callout=[s.k,...end(s),best];stage.classList.remove('arm');line(s);say(best?'Perfect.':'Done.','ok');
+ const win=a=>{const s=j.steps[i],good=s.y==='hold'?Math.abs(raw-1)<=.05:s.sp?a>=s.sp[0]*1.35&&a<=s.sp[1]*.8:false,best=good&&!slip[i];if(best)perf.push(i);SFX[best?'perfect':s.y==='place'?'put':'ok']();goal[i]=1;held=false;armed=false;lock=1;callout=[nm(s.k,id),...end(s),best];stage.classList.remove('arm');line(s);say(best?'Perfect.':'Done.','ok');
   setTimeout(()=>{if(dead)return;lock=0;wrongs=0;i++;if(i>=N_)return finish();mark();ask();say('');deal();if(next){const k=next;next=null;pick(k)}},s.y==='place'?650:500)};
  const finish=()=>{done=true;const sum=slip.reduce((a,x)=>a+(x?x>1?0:.5:1),0)/N_,r=V()[id]??={},f=mem?'m':'h';r[f]=Math.max(r[f]||0,sum);const nt=j.steps.filter(timed).length,clean=!slip.some(Boolean),was=r.s;if(clean){r.s=Math.min(was||1e9,Math.round(secs));if(mem&&perf.length===nt)r.g=1}delete r.p;keep();opt.shift?.(sum);const clock=x=>`${x/60|0}:${String(Math.round(x)%60).padStart(2,'0')}`;const n=T[(T.indexOf(j)+1)%T.length];
   q.remove();stage.remove();tray.remove();$('.mks').remove();const w=document.createElement('div');w.className='mkr';
-  w.innerHTML=`<div class="im">${pic(j)}</div><div><h3>${sum>=.85?'Passed inspection':sum>=.5?'Passed with flaws':'Scrapped'}</h3><p class="big">${esc(j.make[0].toUpperCase()+j.make.slice(1))}, ${pc(sum)}</p><p>${nt?`${perf.length} of ${nt} timed ${nt===1?'step':'steps'} perfect. `:''}Time ${clock(Math.round(secs))}${clean&&was&&secs<was?', your best':r.s?`, best ${clock(r.s)}`:''}.</p>${log.length?`<h4>What went wrong ${TAG}</h4><ul>${log.slice(0,5).map(x=>`<li><strong>${esc(x[0])}</strong>: ${esc(x[1])}</li>`).join('')}</ul>`:slip.some(Boolean)?`<h4>Keywords to look at again</h4><ul>${j.steps.filter((s,n)=>slip[n]).map(s=>`<li><strong>${esc(s.k)}</strong>: ${esc(W[s.k])}</li>`).join('')}</ul>`:''}<div class="bar">${opt.shift?'<button data-a="n">Skip to next</button>':`<button data-a="m">${mem?'Again':'From memory'}</button><a class="btn" href="#make-${n.id}">${esc(n.n)}</a>`}${opt.lesson!==false&&typeof L!=='undefined'?`<a class="btn" href="#${j.les}">Lesson</a>`:''}</div></div>`;
+  w.innerHTML=`<div class="im">${pic(j)}</div><div><h3>${sum>=.85?'Passed inspection':sum>=.5?'Passed with flaws':'Scrapped'}</h3><p class="big">${esc(j.make[0].toUpperCase()+j.make.slice(1))}, ${pc(sum)}</p><p>${nt?`${perf.length} of ${nt} timed ${nt===1?'step':'steps'} perfect. `:''}Time ${clock(Math.round(secs))}${clean&&was&&secs<was?', your best':r.s?`, best ${clock(r.s)}`:''}.</p>${log.length?`<h4>What went wrong ${TAG}</h4><ul>${log.slice(0,5).map(x=>`<li><strong>${esc(nm(x[0],id))}</strong>: ${esc(x[1])}</li>`).join('')}</ul>`:slip.some(Boolean)?`<h4>Keywords to look at again</h4><ul>${j.steps.filter((s,n)=>slip[n]).map(s=>`<li><strong>${esc(nm(s.k,id))}</strong>: ${esc(W[s.k])}</li>`).join('')}</ul>`:''}<div class="bar">${opt.shift?'<button data-a="n">Skip to next</button>':`<button data-a="m">${mem?'Again':'From memory'}</button><a class="btn" href="#make-${n.id}">${esc(n.n)}</a>`}${opt.lesson!==false&&typeof L!=='undefined'?`<a class="btn" href="#${j.les}">Lesson</a>`:''}</div></div>`;
   root.classList.add('fin');root.append(w);opt.shift?w.querySelector('[data-a=n]').onclick=opt.next:w.querySelector('[data-a=m]').onclick=()=>job(host,id,{...opt,mem:true});write(w);root.scrollIntoView({block:'start'})};
  const write=w=>{const r=V()[id]??={},d=document.createElement('div');d.className='mkw';const old=r.l||(r.t?r.t.split(/\n+|(?<=[.;])\s+/).map(x=>x.replace(/^\s*\d+[.)]\s*/,'').trim()).filter(Boolean):[]);
   d.innerHTML=`<p class="q">Describe the stages of ${esc(/^(MIG|TIG|GRP)/.test(j.n)?j.n:j.n[0].toLowerCase()+j.n.slice(1))}. <strong>[6 marks]</strong></p><ol class="in"></ol><div class="bar"><button class="btn" data-l="a">Add a step</button><button class="btn go" data-l="c">Check</button></div><div class="mkv" aria-live="polite"></div>`;w.append(d);
@@ -674,7 +808,7 @@ function job(host,id,opt={}){css();const j=T.find(x=>x.id===id);if(!j)return hub
  svg.addEventListener('keyup',release);svg.addEventListener('blur',release);
  tray.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)pick(b.dataset.k)});
  tray.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||done||e.button>0)return;const k=b.dataset.k,x0=e.clientX,y0=e.clientY;let gh=null,good=false;b.setPointerCapture(e.pointerId);
-  const mv=m=>{if(!gh&&Math.hypot(m.clientX-x0,m.clientY-y0)>7){good=k===j.steps[i]?.k;if(good&&!armed&&!lock)arm();gh=document.createElement('div');gh.className='mkdrag';gh.textContent=k;host.append(gh);b.style.opacity=.35}if(gh)gh.style.transform=`translate(${m.clientX}px,${m.clientY}px) translate(-50%,-50%)`},
+  const mv=m=>{if(!gh&&Math.hypot(m.clientX-x0,m.clientY-y0)>7){good=k===j.steps[i]?.k;if(good&&!armed&&!lock)arm();gh=document.createElement('div');gh.className='mkdrag';gh.textContent=nm(k,id);host.append(gh);b.style.opacity=.35}if(gh)gh.style.transform=`translate(${m.clientX}px,${m.clientY}px) translate(-50%,-50%)`},
   up=m=>{b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up);b.style.opacity='';if(!gh){if(m.type==='pointerup')pick(k);return}gh.remove();if(m.type!=='pointerup')return;const r=svg.getBoundingClientRect(),inn=m.clientX>r.left&&m.clientX<r.right&&m.clientY>r.top&&m.clientY<r.bottom;if(!inn)return;if(!good)return void pick(k);const s=step();if(s?.y==='place'){near(pt(m),s.x,s.Y,Math.max(120,70*scale()))?win():say('Not there. Use the marked space.')}};
   b.addEventListener('pointermove',mv);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)});
  // ---------- picture
@@ -688,7 +822,10 @@ function job(host,id,opt={}){css();const j=T.find(x=>x.id===id);if(!j)return hub
   const d='M'+s.path.map(p=>at_(...p).map(f).join(' ')).join('L'),[x,y]=at_(...along(s,prog)),[a,b2]=at_(...along(s,Math.min(1,prog+.04))),an=Math.atan2(b2-y,a-x)*180/Math.PI;let g='';if(s.sp){const hi=s.sp[1]>=2000?s.sp[0]*3:s.sp[1];g=gauge(170,300,'Speed',held?spd:0,s.sp[0],hi,s.sp[1]>=2000?hi:hi*1.4)}
   const [ex,ey]=at_(...s.path.at(-1)).map(f);return `<path d="${d}" fill="none" stroke="#000a" stroke-width="8"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.5" stroke-dasharray="3 9" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="8" fill="#fff"/>`+ring(x,y)+(prog<.96?`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(an)})"><path d="M-7 -8L6 0L-7 8" fill="none" stroke="#fff" stroke-width="5"/></g>`:'')+g};
  let lp=0;// only touch the page when the picture has really changed
- const paint=()=>{let a=j.draw(v,t);if(d3)try{a=d3.draw(a)}catch(e){console.error(e);V().td=0;flat();a=j.draw(v,t)}const b=overlay();if(a!==s0)sc.innerHTML=s0=a;if(b!==u0)ui.innerHTML=u0=b};
+ // the marks on top follow the model. Move the ones that are there, because new ones would start their animation again on every frame
+ const spare=ui.cloneNode(),same=(a,b)=>a.nodeName===b.nodeName&&a.getAttribute?.('class')===b.getAttribute?.('class')&&a.childNodes.length===b.childNodes.length&&[...a.childNodes].every((x,n)=>same(x,b.childNodes[n])),copy=(a,b)=>{if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);[...a.childNodes].forEach((x,n)=>copy(x,b.childNodes[n]))};
+ const keepUp=(el,h)=>{spare.innerHTML=h;if(!h||!same(el,spare))return false;copy(el,spare);return true};
+ const paint=()=>{let a=j.draw(v,t);if(d3)try{a=d3.draw(a)}catch(e){console.error(e);V().td=0;flat();a=j.draw(v,t)}const b=overlay();if(a!==s0)sc.innerHTML=s0=a;if(b!==u0){if(!keepUp(ui,b))ui.innerHTML=b;u0=b}};
  const frame=n=>{if(!svg.isConnected){dead=true;d3?.close();d3=null;return}requestAnimationFrame(frame);const rd=Math.min(.4,(n-last)/1000||0),dt=Math.min(.05,rd);last=n;if(document.hidden)return;if(!calm)t+=dt;if(!done)secs+=dt;const s=step();
   if(s?.y==='hold'&&held){raw+=dt/2.1;if((raw*12|0)!==((raw-dt/2.1)*12|0))tone(180+raw*260,.07,'triangle',.06);v[i]=goal[i]=raw;if(raw>=1.38)release()}
   if(s?.y==='move'&&held){time+=rd;const ins=(prog-lp)*(s.len||0)/Math.max(rd,.001);spd+=(ins-spd)*Math.min(1,rd*7)}lp=prog;

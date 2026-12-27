@@ -140,8 +140,8 @@ mk('rivet','rivet','Pop riveting','Joining','metal-joining',9,[[0,1.4],[.12,2],[
 // ---- cutting
 mk('milling','milling','Milling','Cutting','wasting',10,[[0,2],[.1,3],[.95,4],[1,4]],[
 ['Rotating cutter',[302,190],180,120,'Spins and cuts metal away.'],
-['Workpiece',v=>[l(-145,205,v[3])+240,285],60,200,'Clamped so it can’t move.'],
-['Machine table',v=>[l(-145,205,v[3])+260,319],80,375,'Moves the work past the cutter.'],
+['Workpiece',v=>[l(-145,90,v[3])+240,285],60,200,'Clamped so it can’t move.'],
+['Machine table',v=>[l(-145,90,v[3])+260,319],80,375,'Moves the work past the cutter.'],
 ['Spindle',[336,70],470,70,'Holds the cutter and turns it.'],
 ['Swarf (chips)',v=>v[3]>.02&&v[3]<.99?[392,190]:null,560,150,'Waste metal the cutter removes.']],
 [[0,'The work is clamped to the table.'],[.1,'The cutter spins while the table moves the work past it.'],[.7,'It makes flat faces, slots and pockets.']]);
