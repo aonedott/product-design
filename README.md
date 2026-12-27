@@ -20,7 +20,7 @@ Copyright (C) 2026 aonedott
 - **Lessons and questions** (`data.js`): all rights reserved.
 - **Photos** (`img/`): each has its own licence and credit, listed on the site's Sources page.
 - **PDF.js** (`pdfjs.js`), which reads imported papers: by Mozilla, Apache License 2.0.
-- **three.js** (inside `dive3d.js` and `make3d.js`), which draws the 3D views: MIT licence.
+- **three.js** (inside `make3d.js`), which draws the 3D views: MIT licence.
 - **KaTeX** (`katex/`), which draws the maths: MIT licence. See [katex/LICENSE](katex/LICENSE).
 
 The code comes with no warranty.
